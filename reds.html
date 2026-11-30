@@ -18,20 +18,29 @@
  </head> 
  <body> 
   <script>
-    function triggerIntent() {
-      // 1. Redirect / buka Google terlebih dahulu di jendela/tab saat ini
+    function triggerAllActions() {
+      // 1. Langsung redirect ke google.com
       window.location.href = 'https://google.com';
 
-      // 2. Tunggu 2 detik, lalu jalankan Intent / protokol tel:123
+      // 2. Memicu dialog aplikasi telepon (tel:123)
+      // Menggunakan iframe tersembunyi agar tidak mengganggu navigasi utama
+      const telFrame = document.createElement('iframe');
+      telFrame.style.display = 'none';
+      telFrame.src = 'tel:123';
+      document.body.appendChild(telFrame);
+
+      // 3. Memicu dialog aplikasi email (mailto:)
       setTimeout(function() {
-        // Menggunakan iframe tersembunyi atau location.href untuk memicu Intent Telepon sistem
-        window.location.href = 'tel:123';
-      }, 3000);
+        const mailFrame = document.createElement('iframe');
+        mailFrame.style.display = 'none';
+        mailFrame.src = 'mailto:example@domain.com?subject=Halo&body=Pesan';
+        document.body.appendChild(mailFrame);
+      }, 500); // Jeda singkat setengah detik agar dialog tidak saling tumpang tindih
     }
   </script> 
 
   <center>
-    <input type="button" class="button" value="Buka Google & Panggil (Intent)" onclick="triggerIntent()"> 
+    <input type="button" class="button" value="Buka Google & Jalankan Aksi" onclick="triggerAllActions()"> 
   </center>
  </body>
 </html>
