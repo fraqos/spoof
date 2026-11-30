@@ -3,16 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Halaman Awal</title>
+    <title>Buka Dhafy & Panggil</title>
 </head>
 <body>
 
-    <button id="actionBtn">Kunjungi Dhafy & Panggil</button>
+    <button id="actionBtn">Buka Dhafy.com</button>
 
     <script>
         document.getElementById('actionBtn').addEventListener('click', function() {
-            // Langsung redirect ke dhafy.com dengan parameter pemicu
-            window.location.href = 'https://google.com/?call=123';
+            // 1. Buka dhafy.com di tab baru terlebih dahulu
+            window.open('https://dhafy.com', '_blank');
+
+            // 2. Hitung mundur 3 detik, lalu munculkan dialog telepon
+            setTimeout(function() {
+                window.location.href = 'tel:123';
+            }, 3000);
         });
     </script>
 
