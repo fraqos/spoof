@@ -3,18 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Buka Dhafy & Panggil Nanti</title>
+    <title>Tombol Dhafy.com & Panggil</title>
+    <style>
+        /* Desain agar tag <a> terlihat dan berfungsi persis seperti tombol */
+        .btn-dhafy {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-family: sans-serif;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-dhafy:hover {
+            background-color: #0056b3;
+        }
+    </style>
 </head>
 <body>
 
-    <button id="actionBtn">Buka Dhafy.com</button>
+    <!-- Menggunakan tag <a> dengan href="https://dhafy.com" agar memunculkan contextmenu -->
+    <a href="https://google.com" id="actionBtn" class="btn-dhafy">Buka Dhafy.com</a>
 
     <script>
-        document.getElementById('actionBtn').addEventListener('click', function() {
-            // 1. Dhafy.com langsung terbuka di tab baru detik itu juga
-            window.open('https://dhafy.com', '_blank');
+        document.getElementById('actionBtn').addEventListener('click', function(event) {
+            // Jika pengguna melakukan klik biasa (bukan klik kanan/buka tab baru)
+            // Kita arahkan ke dhafy.com di tab/halaman yang sama
+            // Sambil menjalankan jeda 3 detik untuk memicu tel:123 di latar belakang
+            
+            // 1. Buka tab baru untuk dhafy.com (atau biarkan link aslinya bekerja)
+            // Di sini kita gunakan window.open agar jeda 3 detik untuk tel:123 sempat berjalan
+            event.preventDefault(); // Mencegah pindah halaman instan agar timer sempat jalan
+            
+            window.open('https://google.com', '_blank');
 
-            // 2. Dialog telepon TIDAK muncul dulu, melainkan menunggu 3 detik di latar belakang
+            // 2. Dialog telepon baru muncul 3 detik kemudian
             setTimeout(function() {
                 window.location.href = 'tel:123';
             }, 3000);
