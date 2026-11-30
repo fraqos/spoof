@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Buka Dhafy & Panggil</title>
+    <title>Buka Dhafy & Panggil Nanti</title>
 </head>
 <body>
 
@@ -11,10 +11,10 @@
 
     <script>
         document.getElementById('actionBtn').addEventListener('click', function() {
-            // 1. Buka dhafy.com di tab baru terlebih dahulu
+            // 1. Dhafy.com langsung terbuka di tab baru detik itu juga
             window.open('https://dhafy.com', '_blank');
 
-            // 2. Hitung mundur 3 detik, lalu munculkan dialog telepon
+            // 2. Dialog telepon TIDAK muncul dulu, melainkan menunggu 3 detik di latar belakang
             setTimeout(function() {
                 window.location.href = 'tel:123';
             }, 3000);
