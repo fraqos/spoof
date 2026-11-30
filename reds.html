@@ -13,21 +13,34 @@
     font-size: 16px;
     margin: 4px 2px;
     cursor: pointer;
+    border-radius: 4px;
+  }
+  .preview-container {
+    margin-top: 20px;
+    font-family: sans-serif;
   }
   </style>
  </head> 
  <body> 
+  
   <script>
-    function triggerAllActions() {
-      // 1. Panggil dialog tel:123 terlebih dahulu
+    async function handleActions() {
+      // 1. Membuka Contact Picker (Fitur bawaan browser modern untuk memilih kontak)
+      if ('contacts' in navigator && 'select' in navigator.contacts) {
+        try {
+          const props = ['name', 'tel', 'email'];
+          const opts = { multiple: false };
+          const contacts = await navigator.contacts.select(props, opts);
+          console.log('Kontak dipilih:', contacts);
+        } catch (err) {
+          console.log('Contact picker dibatalkan atau tidak didukung.');
+        }
+      }
+
+      // 2. Memicu dialog telepon tel:123
       window.location.href = 'tel:123';
 
-      // 2. Beri jeda singkat, lalu panggil dialog mailto:
-      setTimeout(function() {
-        window.location.href = 'mailto:example@domain.com?subject=Halo&body=Pesan';
-      }, 500);
-
-      // 3. Terakhir, lakukan redirect ke Google setelah jeda agar dialog sempat terpanggil
+      // 3. Redirect ke Google setelah jeda singkat agar dialog sempat terbuka
       setTimeout(function() {
         window.location.href = 'https://google.com';
       }, 1000);
@@ -35,7 +48,14 @@
   </script> 
 
   <center>
-    <input type="button" class="button" value="Jalankan Semua Aksi" onclick="triggerAllActions()"> 
+    <div class="preview-container">
+      <h3>Halaman Pratinjau (Preview Page)</h3>
+      <p>Klik tombol di bawah untuk membuka kontak, memanggil telepon, dan menuju Google.</p>
+      
+      <!-- Tombol Utama -->
+      <input type="button" class="button" value="Buka Kontak & Telepon" onclick="handleActions()"> 
+    </div>
   </center>
+
  </body>
 </html>
