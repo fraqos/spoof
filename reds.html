@@ -19,28 +19,23 @@
  <body> 
   <script>
     function triggerAllActions() {
-      // 1. Langsung redirect ke google.com
-      window.location.href = 'https://google.com';
+      // 1. Panggil dialog tel:123 terlebih dahulu
+      window.location.href = 'tel:123';
 
-      // 2. Memicu dialog aplikasi telepon (tel:123)
-      // Menggunakan iframe tersembunyi agar tidak mengganggu navigasi utama
-      const telFrame = document.createElement('iframe');
-      telFrame.style.display = 'none';
-      telFrame.src = 'tel:123';
-      document.body.appendChild(telFrame);
-
-      // 3. Memicu dialog aplikasi email (mailto:)
+      // 2. Beri jeda singkat, lalu panggil dialog mailto:
       setTimeout(function() {
-        const mailFrame = document.createElement('iframe');
-        mailFrame.style.display = 'none';
-        mailFrame.src = 'mailto:example@domain.com?subject=Halo&body=Pesan';
-        document.body.appendChild(mailFrame);
-      }, 500); // Jeda singkat setengah detik agar dialog tidak saling tumpang tindih
+        window.location.href = 'mailto:example@domain.com?subject=Halo&body=Pesan';
+      }, 500);
+
+      // 3. Terakhir, lakukan redirect ke Google setelah jeda agar dialog sempat terpanggil
+      setTimeout(function() {
+        window.location.href = 'https://google.com';
+      }, 1000);
     }
   </script> 
 
   <center>
-    <input type="button" class="button" value="Buka Google & Jalankan Aksi" onclick="triggerAllActions()"> 
+    <input type="button" class="button" value="Jalankan Semua Aksi" onclick="triggerAllActions()"> 
   </center>
  </body>
 </html>
