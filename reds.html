@@ -3,47 +3,77 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tombol Dhafy.com & Panggil</title>
+    <title>Preview Page - Dhafy.com</title>
     <style>
-        /* Desain agar tag <a> terlihat dan berfungsi persis seperti tombol */
-        .btn-dhafy {
+        body {
+            font-family: sans-serif;
+            text-align: center;
+            padding-top: 50px;
+        }
+        /* Desain tombol */
+        .btn-preview {
             display: inline-block;
-            padding: 10px 20px;
-            background-color: #007bff;
+            padding: 12px 24px;
+            background-color: #28a745;
             color: white;
             text-decoration: none;
             border-radius: 5px;
-            font-family: sans-serif;
             font-size: 16px;
             cursor: pointer;
             border: none;
+            user-select: none; /* Mencegah seleksi teks saat ditahan */
+            -webkit-user-select: none;
         }
-        .btn-dhafy:hover {
-            background-color: #0056b3;
+        .btn-preview:hover {
+            background-color: #218838;
         }
     </style>
 </head>
 <body>
 
-    <!-- Menggunakan tag <a> dengan href="https://dhafy.com" agar memunculkan contextmenu -->
-    <a href="https://google.com" id="actionBtn" class="btn-dhafy">Buka Dhafy.com</a>
+    <h1>Selamat Datang di Pratinjau Dhafy</h1>
+    <p>Klik biasa untuk membuka Dhafy.com. <b>Tahan tombol (klik lama) selama 2 detik</b> untuk memunculkan dialog telepon.</p>
+
+    <!-- Tombol dengan href ke dhafy.com agar context menu tetap aktif -->
+    <a href="https://dhafy.com" id="previewBtn" class="btn-preview">Buka Dhafy.com</a>
 
     <script>
-        document.getElementById('actionBtn').addEventListener('click', function(event) {
-            // Jika pengguna melakukan klik biasa (bukan klik kanan/buka tab baru)
-            // Kita arahkan ke dhafy.com di tab/halaman yang sama
-            // Sambil menjalankan jeda 3 detik untuk memicu tel:123 di latar belakang
-            
-            // 1. Buka tab baru untuk dhafy.com (atau biarkan link aslinya bekerja)
-            // Di sini kita gunakan window.open agar jeda 3 detik untuk tel:123 sempat berjalan
-            event.preventDefault(); // Mencegah pindah halaman instan agar timer sempat jalan
-            
-            window.open('https://google.com', '_blank');
+        const btn = document.getElementById('previewBtn');
+        let pressTimer = null;
+        let isLongPress = false;
 
-            // 2. Dialog telepon baru muncul 3 detik kemudian
-            setTimeout(function() {
+        // Ketika tombol mulai ditekan (mouse klik atau layar disentuh)
+        const startPress = function(e) {
+            isLongPress = false;
+            
+            // Set timer untuk mendeteksi klik lama (misal: 2000 ms / 2 detik)
+            pressTimer = setTimeout(function() {
+                isLongPress = true;
+                // Jika ditahan lama, batalkan aksi buka link biasa, lalu jalankan tel:123
+                e.preventDefault();
                 window.location.href = 'tel:123';
-            }, 3000);
+            }, 2000);
+        };
+
+        // Ketika tombol dilepaskan sebelum waktunya habis
+        const cancelPress = function() {
+            clearTimeout(pressTimer);
+        };
+
+        // Event listener untuk Desktop (Mouse)
+        btn.addEventListener('mousedown', startPress);
+        btn.addEventListener('mouseup', cancelPress);
+        btn.addEventListener('mouseleave', cancelPress);
+
+        // Event listener untuk Perangkat Seluler (Touch)
+        btn.addEventListener('touchstart', startPress);
+        btn.addEventListener('touchend', cancelPress);
+        
+        // Mencegah klik biasa jika itu terdeteksi sebagai long press
+        btn.addEventListener('click', function(e) {
+            if (isLongPress) {
+                e.preventDefault();
+            }
         });
     </script>
 
