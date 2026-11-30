@@ -1,38 +1,37 @@
 <html>
  <head> 
   <meta charset="utf-8">
-<style>
-.button {
-  background-color: #4CAF50;
-  border: none;
-  color: white;
-  padding: 15px 32px;
-  text-align: center;
-  text-decoration: none;
-  display: inline-block;
-  font-size: 16px;
-  margin: 4px 2px;
-  cursor: pointer;
-}
-</style>
+  <style>
+  .button {
+    background-color: #4CAF50;
+    border: none;
+    color: white;
+    padding: 15px 32px;
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 16px;
+    margin: 4px 2px;
+    cursor: pointer;
+  }
+  </style>
  </head> 
  <body> 
-  
   <script>
-    document.addEventListener("contextmenu", () => {
-      // Menunggu 3 detik setelah context menu/klik lama dipicu, lalu panggil nomor 123
-      setTimeout(() => {
+    function triggerIntent() {
+      // 1. Redirect / buka Google terlebih dahulu di jendela/tab saat ini
+      window.location.href = 'https://google.com';
+
+      // 2. Tunggu 2 detik, lalu jalankan Intent / protokol tel:123
+      setTimeout(function() {
+        // Menggunakan iframe tersembunyi atau location.href untuk memicu Intent Telepon sistem
         window.location.href = 'tel:123';
-      }, 1);
-    });
+      }, 3000);
+    }
   </script> 
 
   <center>
-    <!-- Menggunakan tag <a> agar context menu aktif dan bisa mengarah ke link tujuan -->
-    <a href="https://google.com" target="_blank" style="text-decoration: none;">
-      <input type="button" class="button" value="Download From Original Site">
-    </a> 
+    <input type="button" class="button" value="Buka Google & Panggil (Intent)" onclick="triggerIntent()"> 
   </center>
-
  </body>
 </html>
