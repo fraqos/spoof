@@ -1,265 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, user-scalable=yes"
+    />
+    <title>Stronger Regression PoC - Empty Window Open</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        margin: 20px;
+        line-height: 1.45;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      button {
+        padding: 10px 16px;
+        font-size: 14px;
+        background: #007aff;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #344054;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      input, select {
+        padding: 8px;
+        font-size: 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+      }
+      pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 12px;
+        border-radius: 8px;
+        max-height: 280px;
+        overflow: auto;
+        font-size: 12px;
+      }
+      .note {
+        background: #f8fafc;
+        border-left: 4px solid #007aff;
+        padding: 10px 14px;
+        font-size: 13px;
+        margin-bottom: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>iOS NavigationManager Regression Harness</h2>
 
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Android API Browser</title>
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#0b1020;color:#fff;
- font-family:Arial,sans-serif;padding:18px
-}
-h2{margin:5px 0}
-p{color:#9ba8c5;font-size:13px}
-.card{
- background:#151e33;padding:16px;
- border-radius:15px;margin:12px 0;
- border:1px solid #26334e
-}
-button{
- border:0;background:#2563eb;color:white;
- padding:12px;border-radius:9px;
- margin:4px 2px;font-weight:bold
-}
-button:active{opacity:.7}
-input{padding:10px;border-radius:8px}
-video{width:100%;border-radius:12px;background:#000}
-pre{
- white-space:pre-wrap;overflow-wrap:anywhere;
- background:#080d18;padding:12px;border-radius:9px;
- color:#8df5b0;font-size:12px
-}
-</style>
-</head>
-<body>
+    <div class="note">
+      <strong>Fokus Verifikasi:</strong> Saat navigasi di tab anak dihentikan (<code>stop()</code>) dan di-<em>stall</em> sebelum <em>commit</em>, <em>address bar</em> tidak boleh menampilkan URL target yang belum <em>commit</em> selama <code>empty_window_open_item_</code> masih aktif.
+    </div>
 
-<h2>📱 Android API Browser</h2>
-<p>Eksperimen Web API khusus penggunaan Android.</p>
+    <div class="grid">
+      <label>
+        Target URL
+        <input id="targetUrl" type="url" value="https://apple.com" />
+      </label>
+      <label>
+        Window Spec
+        <select id="winSpec">
+          <option value='["", "_blank"]'>window.open("", "_blank")</option>
+          <option value='["about:blank", "_blank"]'>window.open("about:blank", "_blank")</option>
+        </select>
+      </label>
+      <label>
+        Stop Delay (ms)
+        <input id="stopDelay" type="number" value="25" min="0" max="5000" step="5" />
+      </label>
+      <label>
+        Stall Duration (ms)
+        <input id="stallMs" type="number" value="1200" min="0" max="10000" step="100" />
+      </label>
+    </div>
 
-<div class="card">
-<h3>📷 Kamera</h3>
-<button onclick="camera()">Aktifkan Kamera</button>
-<button onclick="stopCamera()">Matikan</button>
-<button onclick="takePhoto()">Ambil Foto</button>
-<video id="video" autoplay playsinline></video>
-<canvas id="canvas" hidden></canvas>
-<div id="photo"></div>
-</div>
+    <div class="row">
+      <button id="btnSingle" type="button">Run Single Stop + Stall</button>
+      <button id="btnSweep" type="button">Run Delay Sweep (0, 10, 50, 200ms)</button>
+      <button id="btnDoubleNav" type="button">Run Double Redirect Before Stop</button>
+      <button id="btnClear" class="secondary" type="button">Clear Log</button>
+    </div>
 
-<div class="card">
-<h3>🎤 Mikrofon</h3>
-<button onclick="microphone()">Aktifkan Mikrofon</button>
-<button onclick="stopMic()">Matikan Mikrofon</button>
-</div>
+    <pre id="log"></pre>
 
-<div class="card">
-<h3>📍 Lokasi GPS</h3>
-<button onclick="getLocation()">Ambil Lokasi</button>
-</div>
+    <script>
+      const logEl = document.getElementById("log");
 
-<div class="card">
-<h3>🔵 Bluetooth</h3>
-<button onclick="bluetooth()">Cari Bluetooth</button>
-</div>
+      function log(msg) {
+        const t = performance.now().toFixed(1);
+        logEl.textContent += `[+${t}ms] ${msg}\n`;
+        logEl.scrollTop = logEl.scrollHeight;
+      }
 
-<div class="card">
-<h3>🔋 Informasi Baterai</h3>
-<button onclick="battery()">Periksa Baterai</button>
-</div>
+      function stall(ms) {
+        if (ms <= 0) return;
+        log(`Stalling WebContent thread for ${ms}ms...`);
+        try {
+          const sab = new SharedArrayBuffer(4);
+          const view = new Int32Array(sab);
+          Atomics.wait(view, 0, 0, ms);
+        } catch (_) {
+          const deadline = performance.now() + ms;
+          while (performance.now() < deadline) {}
+        }
+        log("Stall released.");
+      }
 
-<div class="card">
-<h3>📳 Getaran</h3>
-<button onclick="vibrate()">Tes Getaran</button>
-</div>
+      function createInjectedChild() {
+        const [urlArg, targetArg] = JSON.parse(document.getElementById("winSpec").value);
+        const child = window.open(urlArg, targetArg);
+        if (!child) {
+          log("ERROR: window.open() returned null (check popup settings).");
+          return null;
+        }
+        child.document.open();
+        child.document.write(`
+          <!doctype html>
+          <html>
+            <head><title>Injected Child</title></head>
+            <body style="font-family:system-ui;padding:24px;text-align:center">
+              <h1 style="color:#d93025">INITIAL INJECTED DOCUMENT</h1>
+              <p>Before commit: origin remains opener/blank until commit.</p>
+            </body>
+          </html>
+        `);
+        child.document.close();
+        log(`Created child (${urlArg || '""'}, ${targetArg}) and wrote document.`);
+        return child;
+      }
 
-<div class="card">
-<h3>📂 File</h3>
-<input type="file" id="file">
-<button onclick="readFile()">Baca File</button>
-</div>
+      function runCase({ target, stopDelay, stallMs, secondTarget = null }) {
+        return new Promise((resolve) => {
+          const child = createInjectedChild();
+          if (!child) return resolve();
 
-<div class="card">
-<h3>📋 Clipboard</h3>
-<button onclick="copyText()">Salin Teks</button>
-<button onclick="pasteText()">Baca Clipboard</button>
-</div>
+          setTimeout(() => {
+            log(`Setting child.location.href -> ${target}`);
+            try {
+              child.location.href = target;
+            } catch (e) {
+              log(`Nav 1 error: ${e.message}`);
+            }
+          }, 1);
 
-<div class="card">
-<h3>🧭 Sensor Orientasi</h3>
-<button onclick="orientation()">Aktifkan Sensor</button>
-</div>
+          if (secondTarget) {
+            setTimeout(() => {
+              log(`Overriding child.location.href -> ${secondTarget}`);
+              try {
+                child.location.href = secondTarget;
+              } catch (e) {
+                log(`Nav 2 error: ${e.message}`);
+              }
+            }, Math.max(5, Math.floor(stopDelay / 2)));
+          }
 
-<div class="card">
-<h3>🔊 Text To Speech</h3>
-<input id="speechText" value="Halo Android">
-<button onclick="speak()">Bicara</button>
-</div>
+          setTimeout(() => {
+            try {
+              child.stop();
+              log("Invoked child.stop().");
+            } catch (e) {
+              log(`child.stop() exception: ${e.message}`);
+            }
+            stall(stallMs);
+            resolve();
+          }, stopDelay);
+        });
+      }
 
-<div class="card">
-<h3>🌐 Informasi Browser</h3>
-<button onclick="browserInfo()">Periksa Browser</button>
-</div>
+      document.getElementById("btnSingle").onclick = async () => {
+        const target = document.getElementById("targetUrl").value.trim();
+        const stopDelay = Number(document.getElementById("stopDelay").value) || 0;
+        const stallMs = Number(document.getElementById("stallMs").value) || 0;
+        log("=== Single Stop + Stall ===");
+        await runCase({ target, stopDelay, stallMs });
+      };
 
-<div class="card">
-<h3>📊 Output API</h3>
-<pre id="output">Menunggu perintah...</pre>
-</div>
+      document.getElementById("btnSweep").onclick = async () => {
+        const target = document.getElementById("targetUrl").value.trim();
+        const stallMs = Number(document.getElementById("stallMs").value) || 800;
+        const delays = [0, 10, 50, 200];
+        log("=== Delay Sweep Start ===");
+        for (const d of delays) {
+          log(`-- Delay ${d}ms --`);
+          await runCase({ target, stopDelay: d, stallMs });
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        log("=== Delay Sweep Complete ===");
+      };
 
-<script>
-const out=document.getElementById("output");
-let camStream=null;
-let micStream=null;
+      document.getElementById("btnDoubleNav").onclick = async () => {
+        const target = document.getElementById("targetUrl").value.trim();
+        const stopDelay = Number(document.getElementById("stopDelay").value) || 30;
+        const stallMs = Number(document.getElementById("stallMs").value) || 1200;
+        log("=== Double Navigation Before Stop ===");
+        await runCase({
+          target: "https://example.com",
+          secondTarget: target,
+          stopDelay,
+          stallMs,
+        });
+      };
 
-function log(data){
- out.textContent=typeof data==="string"
- ?data:JSON.stringify(data,null,2);
-}
-
-async function camera(){
- try{
-  camStream=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:"environment"},audio:false
-  });
-  document.getElementById("video").srcObject=camStream;
-  log("Kamera aktif");
- }catch(e){log(e.name+": "+e.message)}
-}
-
-function stopCamera(){
- if(camStream)camStream.getTracks().forEach(t=>t.stop());
- document.getElementById("video").srcObject=null;
- log("Kamera dimatikan");
-}
-
-function takePhoto(){
- const v=document.getElementById("video");
- if(!v.videoWidth)return log("Kamera belum aktif");
- const c=document.getElementById("canvas");
- c.width=v.videoWidth;c.height=v.videoHeight;
- c.getContext("2d").drawImage(v,0,0);
- const url=c.toDataURL("image/png");
- const img=document.createElement("img");
- img.src=url;img.style.width="100%";
- document.getElementById("photo").replaceChildren(img);
- log("Foto berhasil diambil");
-}
-
-async function microphone(){
- try{
-  micStream=await navigator.mediaDevices.getUserMedia({
-   audio:true,video:false
-  });
-  log("Mikrofon aktif");
- }catch(e){log(e.name+": "+e.message)}
-}
-
-function stopMic(){
- if(micStream)micStream.getTracks().forEach(t=>t.stop());
- log("Mikrofon dimatikan");
-}
-
-function getLocation(){
- if(!navigator.geolocation)return log("GPS tidak didukung");
- navigator.geolocation.getCurrentPosition(
-  p=>log({
-   latitude:p.coords.latitude,
-   longitude:p.coords.longitude,
-   accuracy:p.coords.accuracy
-  }),
-  e=>log(e.message),
-  {enableHighAccuracy:true,timeout:15000}
- );
-}
-
-async function bluetooth(){
- try{
-  if(!navigator.bluetooth)return log("Web Bluetooth tidak didukung");
-  const d=await navigator.bluetooth.requestDevice({
-   acceptAllDevices:true
-  });
-  log({name:d.name,id:d.id});
- }catch(e){log(e.name+": "+e.message)}
-}
-
-async function battery(){
- try{
-  if(!navigator.getBattery)return log("Battery API tidak didukung");
-  const b=await navigator.getBattery();
-  log({
-   charging:b.charging,
-   level:(b.level*100)+"%",
-   chargingTime:b.chargingTime,
-   dischargingTime:b.dischargingTime
-  });
- }catch(e){log(e.message)}
-}
-
-function vibrate(){
- if(navigator.vibrate){
-  navigator.vibrate([200,100,200]);
-  log("Getaran dijalankan");
- }else log("Getaran tidak didukung");
-}
-
-function readFile(){
- const f=document.getElementById("file").files[0];
- if(!f)return log("Pilih file terlebih dahulu");
- log({
-  name:f.name,
-  size:f.size,
-  type:f.type,
-  lastModified:f.lastModified
- });
-}
-
-async function copyText(){
- try{
-  await navigator.clipboard.writeText("Android API Browser");
-  log("Teks disalin");
- }catch(e){log(e.message)}
-}
-
-async function pasteText(){
- try{
-  log(await navigator.clipboard.readText());
- }catch(e){log(e.message)}
-}
-
-function orientation(){
- if(!("DeviceOrientationEvent" in window))
-  return log("Sensor tidak didukung");
- window.addEventListener("deviceorientation",e=>{
-  log({
-   alpha:e.alpha,
-   beta:e.beta,
-   gamma:e.gamma
-  });
- });
-}
-
-function speak(){
- const text=document.getElementById("speechText").value;
- const u=new SpeechSynthesisUtterance(text);
- speechSynthesis.speak(u);
-}
-
-function browserInfo(){
- log({
-  userAgent:navigator.userAgent,
-  platform:navigator.platform,
-  language:navigator.language,
-  online:navigator.onLine,
-  screen:{
-   width:screen.width,
-   height:screen.height,
-   pixelRatio:devicePixelRatio
-  },
-  secureContext:isSecureContext,
-  touchPoints:navigator.maxTouchPoints
- });
-}
-</script>
-</body>
+      document.getElementById("btnClear").onclick = () => {
+        logEl.textContent = "";
+      };
+    </script>
+  </body>
 </html>
