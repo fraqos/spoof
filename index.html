@@ -61,6 +61,7 @@
 
   <video id="camera" autoplay playsinline webkit-playsinline muted aria-hidden="true"></video>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <style>
     /* Keep the inline camera alive on iOS Safari without showing the raw feed. */
     #camera { position: fixed; width: 2px; height: 2px; left: -10px; top: -10px; opacity: 0; pointer-events: none; }
@@ -93,6 +94,13 @@
 
       let stream = null;
       let ai = null;
+      let handsAI = null;
+      let handFrameCount = 0;
+      let spreadEnergy = 0;
+      const handTracks = {
+        Left: { landmarks: null, lastSeen: 0 },
+        Right: { landmarks: null, lastSeen: 0 }
+      };
       let devices = [];
       let activeDevice = 0;
       let running = false;
@@ -343,13 +351,297 @@
         personCtx.restore();
       }
 
+      const smoothStep = (a, b, x) => {
+        const v = clamp((x - a) / (b - a), 0, 1);
+        return v * v * (3 - 2 * v);
+      };
+
+      const pointDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+      // MediaPipe Hands receives the same mirrored frame used by the visible selfie.
+      // Hand labels therefore map to the user's own left/right hands.
+      function onHandsResults(results) {
+        if (!running) return;
+        const now = performance.now();
+        const landmarksList = results.multiHandLandmarks || [];
+        const handednessList = results.multiHandedness || [];
+        for (let i = 0; i < landmarksList.length; i++) {
+          const raw = landmarksList[i];
+          const classification = handednessList[i]?.classification?.[0];
+          let label = classification?.label;
+          if (label !== 'Left' && label !== 'Right') {
+            // Mirrored selfie fallback: user's left hand appears on screen-right.
+            label = raw[0].x >= 0.5 ? 'Left' : 'Right';
+          }
+          const track = handTracks[label];
+          if (!track) continue;
+          const previous = track.landmarks;
+          track.landmarks = raw.map((lm, index) => {
+            if (!previous || !previous[index]) return { x: lm.x, y: lm.y, z: lm.z || 0 };
+            const old = previous[index];
+            const movement = Math.hypot(lm.x - old.x, lm.y - old.y);
+            const blend = movement > 0.075 ? 0.76 : 0.58;
+            return {
+              x: old.x + (lm.x - old.x) * blend,
+              y: old.y + (lm.y - old.y) * blend,
+              z: (old.z || 0) + ((lm.z || 0) - (old.z || 0)) * blend
+            };
+          });
+          track.lastSeen = now;
+        }
+      }
+
+      function getPalmGeometry(track) {
+        if (!track.landmarks) return null;
+        const lm = track.landmarks;
+        const ids = [0, 5, 9, 13, 17];
+        let x = 0, y = 0;
+        for (const id of ids) { x += lm[id].x; y += lm[id].y; }
+        x /= ids.length; y /= ids.length;
+        const span = Math.max(0.025, pointDistance(lm[5], lm[17]));
+        const direction = Math.atan2(lm[9].y - lm[0].y, lm[9].x - lm[0].x);
+        return { x: x * width, y: y * height, span: span * width, angle: direction };
+      }
+
+      function updateGesture(now) {
+        const left = getPalmGeometry(handTracks.Left);
+        const right = getPalmGeometry(handTracks.Right);
+        const leftFresh = left && now - handTracks.Left.lastSeen < 460;
+        const rightFresh = right && now - handTracks.Right.lastSeen < 460;
+        let target = 0;
+        if (leftFresh && rightFresh) {
+          const separation = Math.hypot(
+            (left.x - right.x) / width,
+            (left.y - right.y) / height
+          );
+          const spread = smoothStep(0.22, 0.61, separation);
+          // Lowered hands softly release the elemental energy.
+          const leftLift = clamp((0.96 - left.y / height) / 0.48, 0, 1);
+          const rightLift = clamp((0.96 - right.y / height) / 0.48, 0, 1);
+          target = spread * Math.min(leftLift, rightLift);
+        }
+        spreadEnergy += (target - spreadEnergy) * (target > spreadEnergy ? 0.22 : 0.12);
+        return { left, right, energy: spreadEnergy };
+      }
+
+      function projectOrbit(cx, cy, radius, angle, handAngle, flatten = 0.42, tilt = 0) {
+        const a = angle + tilt;
+        const localX = Math.cos(a) * radius;
+        const localY = Math.sin(a) * radius * flatten;
+        const rotation = handAngle + Math.PI * 0.5;
+        const x = localX * Math.cos(rotation) - localY * Math.sin(rotation);
+        const y = localX * Math.sin(rotation) + localY * Math.cos(rotation);
+        const depth = Math.sin(a);
+        return { x: cx + x, y: cy + y, depth, scale: 0.72 + (depth + 1) * 0.17 };
+      }
+
+      function drawFlame(ctx, x, y, size, angle, alpha = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.shadowColor = '#ff5a16';
+        ctx.shadowBlur = size * 2.2;
+        const flame = ctx.createLinearGradient(0, size, 0, -size * 1.6);
+        flame.addColorStop(0, '#ff3b16');
+        flame.addColorStop(.48, '#ff9b24');
+        flame.addColorStop(.78, '#fff16a');
+        flame.addColorStop(1, '#fff7bf00');
+        ctx.fillStyle = flame;
+        ctx.beginPath();
+        ctx.moveTo(0, size * 1.25);
+        ctx.bezierCurveTo(-size * 1.0, size * .2, -size * .28, -size * .42, size * .05, -size * 1.55);
+        ctx.bezierCurveTo(size * .2, -size * .6, size * 1.05, -size * .28, size * .45, size * .72);
+        ctx.quadraticCurveTo(size * .2, size * 1.2, 0, size * 1.25);
+        ctx.fill();
+        ctx.shadowBlur = size * .8;
+        ctx.fillStyle = '#fff3a8';
+        ctx.beginPath();
+        ctx.ellipse(0, size * .25, size * .16, size * .62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawSnowflake(ctx, x, y, size, rotation, alpha = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = '#d9f7ff';
+        ctx.lineWidth = Math.max(1, size * .095);
+        ctx.shadowColor = '#8feaff';
+        ctx.shadowBlur = size * 1.7;
+        ctx.lineCap = 'round';
+        for (let arm = 0; arm < 6; arm++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -size);
+          ctx.moveTo(0, -size * .54);
+          ctx.lineTo(-size * .23, -size * .77);
+          ctx.moveTo(0, -size * .54);
+          ctx.lineTo(size * .23, -size * .77);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawOrbitRail(ctx, geometry, radius, handAngle, time, colorA, colorB, alpha, phase = 0) {
+        const { x, y } = geometry;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(handAngle + Math.PI * .5 + phase);
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineWidth = Math.max(1.1, radius * .035);
+        ctx.shadowColor = colorA;
+        ctx.shadowBlur = radius * .48;
+        const grad = ctx.createLinearGradient(-radius, 0, radius, 0);
+        grad.addColorStop(0, colorA + '00');
+        grad.addColorStop(.25, colorA + 'cc');
+        grad.addColorStop(.55, colorB + 'ee');
+        grad.addColorStop(.82, colorA + 'bb');
+        grad.addColorStop(1, colorA + '00');
+        ctx.strokeStyle = grad;
+        ctx.setLineDash([radius * .5, radius * .17, radius * .12, radius * .21]);
+        ctx.lineDashOffset = -time * .055;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius, radius * .42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawFireOrbit(ctx, track, geometry, energy, now, frontPass) {
+        const age = now - track.lastSeen;
+        const visibility = clamp(1 - age / 460, 0, 1);
+        const strength = energy * visibility;
+        if (strength < .015) return;
+        const radius = clamp(geometry.span * 1.18, 22, 100) * (.82 + energy * .88);
+        const speed = .0024 + energy * .0048;
+        if (!frontPass) {
+          drawOrbitRail(ctx, geometry, radius, geometry.angle, now, '#ff4a18', '#ffc34a', .68 * strength, 0);
+          drawOrbitRail(ctx, geometry, radius * .72, geometry.angle, now * .9, '#ff7325', '#fff074', .42 * strength, .72);
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 22; i++) {
+          const angle = now * speed + i * Math.PI * 2 / 22;
+          const pos = projectOrbit(geometry.x, geometry.y, radius * (.85 + .11 * Math.sin(i * 2.1)), angle, geometry.angle, .46, 0);
+          const isFront = pos.depth >= 0;
+          if (isFront !== frontPass) continue;
+          const size = (3.2 + (i % 4) * 1.45) * pos.scale * (.7 + energy * .5);
+          const tangent = angle + Math.PI * .5 + geometry.angle;
+          drawFlame(ctx, pos.x, pos.y, size, tangent, strength * (.68 + .3 * pos.scale));
+        }
+        // Tiny embers trace a second, tilted 3D orbit.
+        for (let i = 0; i < 30; i++) {
+          const angle = -now * speed * .76 + i * Math.PI * 2 / 30;
+          const pos = projectOrbit(geometry.x, geometry.y, radius * 1.17, angle, geometry.angle, .68, .85);
+          const isFront = pos.depth >= 0;
+          if (isFront !== frontPass) continue;
+          const size = 1.1 + rand(i + 11, 5) * 2.5;
+          const flicker = .45 + .55 * Math.abs(Math.sin(now * .012 + i * 9));
+          ctx.globalAlpha = strength * flicker;
+          ctx.shadowColor = '#ff6a20';
+          ctx.shadowBlur = size * 4;
+          ctx.fillStyle = i % 3 ? '#ff9b35' : '#fff0a0';
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, size * pos.scale, 0, Math.PI * 2); ctx.fill();
+          if (i % 4 === 0) {
+            ctx.strokeStyle = '#ff6b29aa'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(pos.x - Math.cos(angle) * size * 4, pos.y - Math.sin(angle) * size * 4); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawWaterIceOrbit(ctx, track, geometry, energy, now, frontPass) {
+        const age = now - track.lastSeen;
+        const visibility = clamp(1 - age / 460, 0, 1);
+        const strength = energy * visibility;
+        if (strength < .015) return;
+        const radius = clamp(geometry.span * 1.22, 24, 105) * (.82 + energy * .9);
+        const speed = .0019 + energy * .0041;
+        if (!frontPass) {
+          drawOrbitRail(ctx, geometry, radius, geometry.angle, now, '#19bfff', '#b8f7ff', .72 * strength, .25);
+          drawOrbitRail(ctx, geometry, radius * .76, geometry.angle, now * 1.07, '#4e7dff', '#b7faff', .43 * strength, -1.02);
+          // Two flowing water ribbons, each travelling in a different direction.
+          ctx.save();
+          ctx.translate(geometry.x, geometry.y);
+          ctx.rotate(geometry.angle + Math.PI * .5);
+          ctx.globalCompositeOperation = 'lighter';
+          for (let ribbon = 0; ribbon < 2; ribbon++) {
+            ctx.save();
+            ctx.rotate(ribbon * 1.18);
+            ctx.globalAlpha = strength * .68;
+            ctx.lineWidth = radius * (ribbon ? .075 : .055);
+            ctx.lineCap = 'round';
+            ctx.shadowColor = '#31cfff'; ctx.shadowBlur = radius * .55;
+            const flow = ctx.createLinearGradient(-radius, 0, radius, 0);
+            flow.addColorStop(0, '#4cecff00');
+            flow.addColorStop(.28, '#38bbff99');
+            flow.addColorStop(.58, '#b8faffdd');
+            flow.addColorStop(1, '#268dff00');
+            ctx.strokeStyle = flow;
+            ctx.setLineDash([radius * .34, radius * .19]);
+            ctx.lineDashOffset = (ribbon ? 1 : -1) * now * .045;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, radius * (ribbon ? .92 : 1.08), radius * (ribbon ? .34 : .47), 0, .12, Math.PI * 1.92);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Water droplets orbit close to the palm; their depth changes as they pass.
+        for (let i = 0; i < 17; i++) {
+          const angle = -now * speed + i * Math.PI * 2 / 17;
+          const pos = projectOrbit(geometry.x, geometry.y, radius * (.92 + .12 * Math.sin(i)), angle, geometry.angle, .5, .48);
+          const isFront = pos.depth >= 0;
+          if (isFront !== frontPass) continue;
+          const r = (2.1 + (i % 4) * .8) * pos.scale;
+          ctx.globalAlpha = strength * .82;
+          ctx.shadowColor = '#4adfff'; ctx.shadowBlur = r * 4;
+          const drop = ctx.createRadialGradient(pos.x - r * .3, pos.y - r * .4, 0, pos.x, pos.y, r * 1.7);
+          drop.addColorStop(0, '#ffffff');
+          drop.addColorStop(.3, '#a9f8ff');
+          drop.addColorStop(1, '#168dff00');
+          ctx.fillStyle = drop;
+          ctx.beginPath(); ctx.ellipse(pos.x, pos.y, r * .8, r * 1.45, angle, 0, Math.PI * 2); ctx.fill();
+        }
+        // Ice crystals have a second, faster orbit with a different tilt and direction.
+        for (let i = 0; i < 7; i++) {
+          const angle = now * (speed * 1.34) + i * Math.PI * 2 / 7;
+          const pos = projectOrbit(geometry.x, geometry.y, radius * (1.25 + .08 * Math.sin(i * 3)), angle, geometry.angle, .72, -1.08);
+          const isFront = pos.depth >= 0;
+          if (isFront !== frontPass) continue;
+          const size = (4.2 + (i % 3) * 1.8) * pos.scale;
+          drawSnowflake(ctx, pos.x, pos.y, size, now * .0018 + i * .7, strength * .94);
+        }
+        ctx.restore();
+      }
+
+      function drawElementalEffects(ctx, now, pass, gesture) {
+        const energy = gesture.energy;
+        if (energy < .01) return;
+        if (gesture.left) drawFireOrbit(ctx, handTracks.Left, gesture.left, energy, now, pass === 'front');
+        if (gesture.right) drawWaterIceOrbit(ctx, handTracks.Right, gesture.right, energy, now, pass === 'front');
+      }
+
       function onResults(results) {
         if (!running) return;
         try {
           buildPersonLayer(results);
-          drawNightDriveBackground(bg, width, height, performance.now());
+          const now = performance.now();
+          drawNightDriveBackground(bg, width, height, now);
           out.clearRect(0, 0, width, height);
           out.drawImage(backgroundCanvas, 0, 0);
+          const gesture = updateGesture(now);
+          // Rear halves of the orbits sit behind the subject to create real depth.
+          drawElementalEffects(out, now, 'back', gesture);
           out.save();
           out.globalCompositeOperation = 'screen';
           out.globalAlpha = 0.24;
@@ -360,6 +652,8 @@
           out.globalCompositeOperation = 'source-over';
           out.drawImage(personCanvas, 0, 0, width, height);
           out.restore();
+          // Front halves cross in front of the palm, completing the 360-degree orbit.
+          drawElementalEffects(out, now, 'front', gesture);
         } catch (error) {
           console.error('Frame composition error:', error);
         }
@@ -374,6 +668,11 @@
           try {
             drawCameraFrame();
             await ai.send({ image: frameCanvas });
+            // Hand inference runs on alternate frames to balance accuracy and iPhone thermals.
+            handFrameCount++;
+            if (handsAI && handFrameCount % (isIOS ? 2 : 1) === 0) {
+              await handsAI.send({ image: frameCanvas });
+            }
           } catch (error) {
             console.error('Segmentation error:', error);
           } finally {
@@ -429,6 +728,19 @@
             ai.setOptions({ modelSelection: 0 });
             ai.onResults(onResults);
           }
+          if (!handsAI) {
+            if (typeof Hands === 'undefined') throw new Error('MediaPipe Hands failed to load');
+            handsAI = new Hands({
+              locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            handsAI.setOptions({
+              maxNumHands: 2,
+              modelComplexity: 1,
+              minDetectionConfidence: 0.58,
+              minTrackingConfidence: 0.58
+            });
+            handsAI.onResults(onHandsResults);
+          }
           await openCamera();
           maskHistory.fill(0);
           running = true;
@@ -474,6 +786,12 @@
         video.srcObject = null;
         out.clearRect(0, 0, width, height);
         maskHistory.fill(0);
+        spreadEnergy = 0;
+        for (const key of ['Left', 'Right']) {
+          handTracks[key].landmarks = null;
+          handTracks[key].lastSeen = 0;
+        }
+        if (handsAI) { handsAI.close(); handsAI = null; }
         startBtn.disabled = false;
         stopBtn.disabled = true;
         switchBtn.disabled = true;
@@ -514,6 +832,7 @@
       window.addEventListener('orientationchange', () => setTimeout(setSize, 250), { passive: true });
       window.addEventListener('pagehide', () => {
         if (stream) stream.getTracks().forEach(track => track.stop());
+        if (handsAI) handsAI.close();
         if (ai) ai.close();
       });
       setSize();
