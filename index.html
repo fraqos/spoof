@@ -2,417 +2,358 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080817">
-  <title>NEBULA — Cyberpunk Glitch Camera</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080512">
+  <title>Night Drive Camera</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --violet: #a45bff;
-      --blue: #258bff;
-      --cyan: #39e4ff;
-      --ink: #080817;
-    }
+    :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 28px 18px;
-      display: grid;
-      place-items: center;
-      color: #f7f4ff;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      background:
-        radial-gradient(ellipse at 12% 10%, #35105c 0, transparent 36%),
-        radial-gradient(ellipse at 88% 88%, #073b67 0, transparent 39%),
-        var(--ink);
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #05040c; }
+    body { font-family: system-ui, sans-serif; }
+    #stage { position: fixed; inset: 0; overflow: hidden; background: #080512; }
+    #output { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .dock {
+      position: absolute; z-index: 5; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+      padding: 9px; border: 1px solid #c4a7ff35; border-radius: 18px;
+      background: #090713a8; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 8px 38px #0009, 0 0 30px #7c39ff18;
     }
-    .app { width: min(1100px, 100%); }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
-    .brand { font-size: 13px; font-weight: 800; letter-spacing: .28em; }
-    .brand span { color: var(--cyan); }
-    .live { color: #aaa4c5; font-size: 11px; letter-spacing: .16em; }
-    .live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: #9b5cff; box-shadow: 0 0 12px #b66cff; }
-    h1 { margin: 0; font-size: clamp(30px, 6vw, 58px); line-height: .98; letter-spacing: -.06em; }
-    h1 span { color: #a979ff; text-shadow: 0 0 30px #8644ff88; }
-    .sub { margin: 13px 0 24px; color: #aaa5c1; font-size: 14px; line-height: 1.6; }
-    .viewer {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      min-height: 240px;
-      overflow: hidden;
-      border: 1px solid #9861ff99;
-      border-radius: 20px;
-      background: #080817;
-      box-shadow: 0 20px 80px #0009, 0 0 36px #813cff28, inset 0 0 25px #318aff12;
+    .action {
+      width: 48px; height: 48px; padding: 0; display: grid; place-items: center;
+      color: #f5eaff; background: linear-gradient(145deg, #24133fdd, #0c1b39ee);
+      border: 1px solid #8c69d85c; border-radius: 14px; cursor: pointer;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
     }
-    .viewer::after {
-      content: "";
-      pointer-events: none;
-      position: absolute;
-      inset: 0;
-      border: 1px solid #ffffff12;
-      border-radius: inherit;
-      box-shadow: inset 0 0 45px #09091b88;
-    }
-    #output { display: block; width: 100%; height: 100%; }
-    .placeholder[hidden] { display: none; }
-    .placeholder {
-      position: absolute; inset: 0; display: grid; align-content: center;
-      justify-items: center; gap: 10px; text-align: center; color: #aaa4c5;
-      background: radial-gradient(ellipse at center, #21134299, transparent 62%);
-      padding: 20px;
-    }
-    .placeholder strong { color: #fff; font-size: 17px; letter-spacing: .12em; }
-    .placeholder span { font-size: 12px; line-height: 1.5; }
-    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; margin-top: 17px; }
-    button, select {
-      min-height: 43px; border: 1px solid #7754bd; border-radius: 11px;
-      padding: 0 16px; color: #fff; font: 650 12px inherit; letter-spacing: .04em;
-      background: linear-gradient(115deg, #7138c9, #185bb7);
-    }
-    button { cursor: pointer; transition: transform .18s ease, filter .18s ease, box-shadow .18s ease; }
-    button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.15); box-shadow: 0 7px 24px #713cff55; }
-    button.secondary { background: #151426; border-color: #393451; color: #ddd7f5; }
-    button:disabled, select:disabled { opacity: .45; cursor: not-allowed; }
-    select { min-width: 190px; background-color: #151426; border-color: #393451; }
-    .status { margin-left: auto; color: #aaa4c5; font-size: 12px; }
-    .hint { margin: 14px 0 0; color: #77728f; font-size: 11px; line-height: 1.65; }
-    @media (max-width: 620px) {
-      body { padding: 20px 13px; }
-      header { margin-bottom: 20px; }
-      .viewer { aspect-ratio: 4 / 3; min-height: 220px; }
-      .controls > * { flex: 1 1 145px; }
-      select { min-width: 0; width: 100%; }
-      .status { flex-basis: 100%; margin-left: 2px; }
+    .action:hover:not(:disabled) { transform: translateY(-2px); border-color: #8eeaff; box-shadow: 0 0 22px #8b4dff55; }
+    .action:active:not(:disabled) { transform: scale(.96); }
+    .action:disabled { opacity: .34; cursor: not-allowed; }
+    .action svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #startAction { color: #fff; background: linear-gradient(145deg, #7136b9, #155eae); border-color: #a47affaa; }
+    #startAction svg { fill: currentColor; stroke: none; }
+    @media (max-width: 560px) {
+      .dock { bottom: max(14px, env(safe-area-inset-bottom)); gap: 7px; padding: 7px; border-radius: 16px; }
+      .action { width: 44px; height: 44px; border-radius: 12px; }
     }
   </style>
 </head>
 <body>
-  <main class="app">
-    <header>
-      <div class="brand">N E B U L A <span>/ CAMERA</span></div>
-      <div class="live">REAL-TIME AI VISUAL</div>
-    </header>
-
-    <h1>BREAK THE <span>BACKGROUND.</span><br>KEEP YOURSELF REAL.</h1>
-    <p class="sub">AI person segmentation dengan background glitch cyberpunk ungu, biru elektrik, dan cyan.</p>
-
-    <section class="viewer" id="viewer">
-      <canvas id="output" aria-label="Pratinjau kamera dengan latar glitch"></canvas>
-      <div class="placeholder" id="placeholder">
-        <strong>NEBULA IS STANDING BY</strong>
-        <span>Tekan START CAMERA, lalu izinkan akses kamera di browser.</span>
-      </div>
-    </section>
-
-    <div class="controls">
-      <button id="startBtn">START CAMERA</button>
-      <button id="stopBtn" class="secondary" disabled>STOP CAMERA</button>
-      <select id="cameraSelect" aria-label="Pilih kamera" disabled>
-        <option value="">Pilih kamera</option>
-      </select>
-      <button id="photoBtn" class="secondary" disabled>SAVE PHOTO</button>
-      <span class="status" id="status">Menunggu kamera…</span>
+  <main id="stage">
+    <canvas id="output"></canvas>
+    <div class="dock">
+      <button class="action" id="startAction" aria-label="Mulai kamera">
+        <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+      <button class="action" id="stopAction" aria-label="Hentikan kamera" disabled>
+        <svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>
+      </button>
+      <button class="action" id="switchAction" aria-label="Ganti kamera" disabled>
+        <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>
+      </button>
+      <button class="action" id="photoAction" aria-label="Ambil foto" disabled>
+        <svg viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2h7l1.5 2h3v10H4z"/><circle cx="12" cy="13.5" r="3.3"/></svg>
+      </button>
     </div>
-
-    <p class="hint">
-      Pemisahan manusia diproses langsung di browser menggunakan MediaPipe Selfie Segmentation. Video tidak dikirim ke server oleh aplikasi ini. Untuk menjalankan kamera, gunakan HTTPS (GitHub Pages sudah mendukung HTTPS) dan izinkan akses kamera. Model AI dimuat dari CDN sehingga koneksi internet diperlukan.
-    </p>
   </main>
 
-  <video id="video" playsinline muted style="display:none"></video>
-
+  <video id="camera" autoplay playsinline muted style="display:none"></video>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
   <script>
     (() => {
       'use strict';
-
-      const video = document.getElementById('video');
+      const video = document.getElementById('camera');
       const output = document.getElementById('output');
-      const outCtx = output.getContext('2d', { alpha: false });
-      const viewer = document.getElementById('viewer');
-      const placeholder = document.getElementById('placeholder');
-      const startBtn = document.getElementById('startBtn');
-      const stopBtn = document.getElementById('stopBtn');
-      const photoBtn = document.getElementById('photoBtn');
-      const cameraSelect = document.getElementById('cameraSelect');
-      const statusEl = document.getElementById('status');
+      const out = output.getContext('2d', { alpha: false });
+      const startBtn = document.getElementById('startAction');
+      const stopBtn = document.getElementById('stopAction');
+      const switchBtn = document.getElementById('switchAction');
+      const photoBtn = document.getElementById('photoAction');
 
-      // Canvas terpisah agar mask AI diproses sebelum tubuh digabung dengan background.
-      const sourceCanvas = document.createElement('canvas');
-      const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
       const maskCanvas = document.createElement('canvas');
       const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
       const personCanvas = document.createElement('canvas');
       const personCtx = personCanvas.getContext('2d');
+      const sourceCanvas = document.createElement('canvas');
+      const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+      const backgroundCanvas = document.createElement('canvas');
+      const bg = backgroundCanvas.getContext('2d');
 
       let stream = null;
-      let segmenter = null;
+      let ai = null;
+      let devices = [];
+      let activeDevice = 0;
       let running = false;
       let processing = false;
       let loopId = 0;
-      let frameWidth = 960;
-      let frameHeight = 540;
-      let lastErrorTime = 0;
+      let width = 960;
+      let height = 540;
+      let lastFrame = 0;
+      const frameInterval = 1000 / 24;
 
-      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const rand = (n, seed) => {
+        const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453123;
+        return x - Math.floor(x);
+      };
 
-      function setFrameSize() {
+      function setSize() {
         const vw = video.videoWidth || 1280;
         const vh = video.videoHeight || 720;
         const scale = Math.min(1, 960 / vw, 720 / vh);
-        frameWidth = Math.max(2, Math.round(vw * scale));
-        frameHeight = Math.max(2, Math.round(vh * scale));
-        for (const canvas of [output, sourceCanvas, maskCanvas, personCanvas]) {
-          canvas.width = frameWidth;
-          canvas.height = frameHeight;
-        }
-        viewer.style.aspectRatio = `${frameWidth} / ${frameHeight}`;
+        width = Math.max(2, Math.round(vw * scale));
+        height = Math.max(2, Math.round(vh * scale));
+        [output, maskCanvas, personCanvas, sourceCanvas, backgroundCanvas].forEach(c => {
+          c.width = width;
+          c.height = height;
+        });
       }
 
-      function seededNoise(index, seed) {
-        const n = Math.sin(index * 127.1 + seed * 311.7) * 43758.5453;
-        return n - Math.floor(n);
-      }
-
-      function drawGlitchBackground(ctx, width, height, time) {
-        const gradient = ctx.createLinearGradient(0, 0, width, height);
-        gradient.addColorStop(0, '#16052c');
-        gradient.addColorStop(0.45, '#101b48');
-        gradient.addColorStop(1, '#031d37');
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, width, height);
-
-        // Kabut cahaya neon yang bergerak.
-        for (let i = 0; i < 9; i++) {
-          const x = (i * 167 + time * (i % 2 ? 0.018 : -0.012) + width) % (width + 180) - 90;
-          const y = height * (0.12 + (i * 0.113) % 0.78) + Math.sin(time * 0.0007 + i) * 24;
-          const radius = Math.max(width, height) * 0.22;
-          const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-          glow.addColorStop(0, i % 2 ? '#a02fff55' : '#128dff55');
-          glow.addColorStop(1, '#00000000');
+      function drawBokeh(ctx, w, h, t) {
+        for (let i = 0; i < 28; i++) {
+          const seed = i + 1;
+          const x = ((rand(seed, 4) * 1.35 + t * (0.000008 + rand(seed, 8) * 0.000015)) % 1.35 - 0.15) * w;
+          const y = (0.08 + rand(seed, 9) * 0.8) * h + Math.sin(t * 0.00025 + seed) * 8;
+          const r = 3 + rand(seed, 10) * Math.min(w, h) * 0.045;
+          const hue = i % 3 === 0 ? '178,75,255' : (i % 3 === 1 ? '43,120,255' : '53,222,255');
+          const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.8);
+          glow.addColorStop(0, `rgba(${hue},${0.08 + rand(seed, 3) * 0.16})`);
+          glow.addColorStop(.35, `rgba(${hue},.08)`);
+          glow.addColorStop(1, `rgba(${hue},0)`);
           ctx.fillStyle = glow;
-          ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+          ctx.beginPath(); ctx.arc(x, y, r * 2.8, 0, Math.PI * 2); ctx.fill();
         }
-
-        // Grid digital tipis.
-        ctx.save();
-        ctx.globalAlpha = 0.16;
-        ctx.strokeStyle = '#7e9cff';
-        ctx.lineWidth = 1;
-        const grid = Math.max(28, Math.round(width / 25));
-        const drift = (time * 0.018) % grid;
-        for (let x = -grid + drift; x < width + grid; x += grid) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-        }
-        for (let y = 0; y < height; y += grid) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-        }
-        ctx.restore();
-
-        // RGB-split bars, horizontal tearing, dan blok pixel — hanya di layer background.
-        const seed = Math.floor(time / 65);
-        for (let i = 0; i < 17; i++) {
-          const r1 = seededNoise(i + 2, seed);
-          const r2 = seededNoise(i + 29, seed);
-          const y = Math.floor(r1 * height);
-          const barH = 1 + Math.floor(r2 * Math.max(2, height * 0.018));
-          const offset = (seededNoise(i + 57, seed) - 0.5) * width * 0.18;
-          const barW = width * (0.12 + seededNoise(i + 91, seed) * 0.72);
-          ctx.fillStyle = i % 3 === 0 ? '#ff35d455' : (i % 3 === 1 ? '#29dfff55' : '#8747ff66');
-          ctx.fillRect(offset, y, barW, barH);
-          if (i % 4 === 0) {
-            ctx.fillStyle = '#29cfff44';
-            ctx.fillRect(offset + 8, y + barH, barW * 0.72, 1);
-            ctx.fillStyle = '#ff35d433';
-            ctx.fillRect(offset - 7, y - 1, barW * 0.5, 1);
-          }
-        }
-
-        // Pixel noise yang berkedip.
-        for (let i = 0; i < 190; i++) {
-          const x = Math.floor(seededNoise(i + 200, seed) * width);
-          const y = Math.floor(seededNoise(i + 500, seed) * height);
-          const size = 1 + Math.floor(seededNoise(i + 800, seed) * 3);
-          ctx.fillStyle = i % 2 ? '#42dbff99' : '#c05bff99';
-          ctx.fillRect(x, y, size, size);
-        }
-
-        // Scanlines.
-        ctx.save();
-        ctx.fillStyle = '#02030a35';
-        for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1);
-        ctx.restore();
-
-        // Satu kilatan cyan/ungu yang melintas di background.
-        const sweepY = (time * 0.075) % (height + 80) - 40;
-        const sweep = ctx.createLinearGradient(0, sweepY - 12, 0, sweepY + 12);
-        sweep.addColorStop(0, '#35dfff00');
-        sweep.addColorStop(0.5, '#35dfff22');
-        sweep.addColorStop(1, '#a34dff00');
-        ctx.fillStyle = sweep;
-        ctx.fillRect(0, sweepY - 12, width, 24);
       }
 
-      function makePersonCutout(results) {
-        const w = frameWidth;
-        const h = frameHeight;
+      function drawNightDriveBackground(ctx, w, h, t) {
+        const base = ctx.createLinearGradient(0, 0, w, h);
+        base.addColorStop(0, '#090515');
+        base.addColorStop(.34, '#17102e');
+        base.addColorStop(.68, '#081a38');
+        base.addColorStop(1, '#020812');
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, w, h);
 
-        // Sumber video dan mask selalu digambar pada ukuran pemrosesan yang sama.
+        // Out-of-focus neon city glow.
+        const halo = ctx.createRadialGradient(w * .53, h * .42, 4, w * .53, h * .42, w * .72);
+        halo.addColorStop(0, '#54247c38');
+        halo.addColorStop(.45, '#153d7830');
+        halo.addColorStop(1, '#00000000');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, h);
+        drawBokeh(ctx, w, h, t);
+
+        // Defocused skyline silhouettes.
+        ctx.save();
+        ctx.filter = 'blur(9px)';
+        for (let i = 0; i < 22; i++) {
+          const bw = 12 + rand(i, 22) * 37;
+          const bh = h * (.12 + rand(i, 23) * .36);
+          const x = i * (w / 18) - (t * .006 % (w / 18));
+          ctx.fillStyle = i % 3 === 0 ? '#18102caa' : '#07152cbb';
+          ctx.fillRect(x, h * .56 - bh, bw, bh + h * .55);
+        }
+        ctx.restore();
+
+        // Long exposure light trails moving across the background.
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 24; i++) {
+          const seed = i + 50;
+          const y = h * (.17 + rand(seed, 2) * .72);
+          const length = w * (.12 + rand(seed, 3) * .42);
+          const speed = .018 + rand(seed, 4) * .045;
+          const x = ((t * speed + rand(seed, 5) * (w + length)) % (w + length)) - length;
+          const hue = i % 3 === 0 ? '#b74cff' : (i % 3 === 1 ? '#268dff' : '#3de9ff');
+          const thickness = 1 + rand(seed, 6) * 3.5;
+          const streak = ctx.createLinearGradient(x, y, x + length, y);
+          streak.addColorStop(0, 'transparent');
+          streak.addColorStop(.3, hue + '18');
+          streak.addColorStop(.78, hue + 'aa');
+          streak.addColorStop(1, 'transparent');
+          ctx.fillStyle = streak;
+          ctx.shadowColor = hue;
+          ctx.shadowBlur = 12;
+          ctx.fillRect(x, y, length, thickness);
+        }
+        // Vertical neon signs, blurred and drifting subtly.
+        for (let i = 0; i < 10; i++) {
+          const x = (rand(i, 72) * w + t * (.004 + rand(i, 71) * .003)) % w;
+          const y = h * (.18 + rand(i, 73) * .42);
+          const len = h * (.04 + rand(i, 74) * .18);
+          ctx.shadowBlur = 18;
+          ctx.shadowColor = i % 2 ? '#9d43ff' : '#19caff';
+          ctx.fillStyle = i % 2 ? '#a344ff55' : '#23caff55';
+          ctx.fillRect(x, y, 2, len);
+        }
+        ctx.restore();
+
+        // Soft motion smear on the background only.
+        ctx.save();
+        ctx.globalAlpha = .22;
+        ctx.filter = 'blur(13px)';
+        const smear = ctx.createLinearGradient(0, h * .72, w, h * .72);
+        smear.addColorStop(0, '#7b35ff00');
+        smear.addColorStop(.48, '#6f36ff66');
+        smear.addColorStop(1, '#12baff00');
+        ctx.fillStyle = smear;
+        ctx.fillRect(0, h * .62, w, h * .2);
+        ctx.restore();
+
+        // Faint analog texture and scanlines, never composited over the person.
+        ctx.save();
+        ctx.globalAlpha = .12;
+        for (let y = 0; y < h; y += 4) {
+          ctx.fillStyle = '#02030b';
+          ctx.fillRect(0, y, w, 1);
+        }
+        const seed = Math.floor(t / 80);
+        for (let i = 0; i < 150; i++) {
+          const x = rand(i + 100, seed) * w;
+          const y = rand(i + 400, seed) * h;
+          ctx.fillStyle = i % 2 ? '#b4a1ff' : '#66dfff';
+          ctx.globalAlpha = rand(i + 900, seed) * .12;
+          ctx.fillRect(x, y, 1.2, 1.2);
+        }
+        ctx.restore();
+
+        // Night vignette.
+        const vignette = ctx.createRadialGradient(w * .5, h * .48, h * .16, w * .5, h * .48, w * .72);
+        vignette.addColorStop(.45, '#00000000');
+        vignette.addColorStop(1, '#02020bbd');
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      function buildPersonLayer(results) {
+        const w = width, h = height;
         sourceCtx.clearRect(0, 0, w, h);
         maskCtx.clearRect(0, 0, w, h);
         sourceCtx.drawImage(results.image, 0, 0, w, h);
         maskCtx.drawImage(results.segmentationMask, 0, 0, w, h);
 
-        const source = sourceCtx.getImageData(0, 0, w, h);
+        const image = sourceCtx.getImageData(0, 0, w, h);
         const mask = maskCtx.getImageData(0, 0, w, h);
-        const pixels = source.data;
-        const maskPixels = mask.data;
+        const src = image.data;
+        const m = mask.data;
 
-        // Grayscale mask -> alpha. Feather kecil menjaga tepian rambut/tangan halus.
-        // Warna RGB sumber tidak diubah, jadi tubuh tidak diberi warna/glitch.
-        for (let p = 0, i = 0; p < pixels.length; p += 4, i += 4) {
-          const confidence = maskPixels[i];
-          let alpha = clamp((confidence - 18) / 190, 0, 1);
-          alpha = alpha * alpha * (3 - 2 * alpha); // smoothstep
-          pixels[p + 3] = Math.round(alpha * 255);
+        // Preserve the original person pixels; only create a soft alpha edge from AI confidence.
+        for (let p = 0, q = 0; p < src.length; p += 4, q += 4) {
+          const confidence = m[q];
+          let a = clamp((confidence - 26) / 172, 0, 1);
+          a = a * a * (3 - 2 * a);
+          src[p + 3] = Math.round(a * 255);
         }
-
-        personCtx.putImageData(source, 0, 0);
+        personCtx.putImageData(image, 0, 0);
       }
 
       function onResults(results) {
         if (!running) return;
         try {
-          makePersonCutout(results);
-          const w = frameWidth;
-          const h = frameHeight;
-          drawGlitchBackground(outCtx, w, h, performance.now());
+          buildPersonLayer(results);
+          drawNightDriveBackground(bg, width, height, performance.now());
+          out.clearRect(0, 0, width, height);
+          out.drawImage(backgroundCanvas, 0, 0);
+          // Mirror the clean, sharp person after rendering all background effects.
+          out.save();
+          out.translate(width, 0);
+          out.scale(-1, 1);
+          out.drawImage(personCanvas, 0, 0, width, height);
+          out.restore();
 
-          // Layer tubuh ditempel setelah background selesai. Tidak ada filter glitch di layer ini.
-          outCtx.save();
-          outCtx.translate(w, 0);
-          outCtx.scale(-1, 1); // mirror seperti webcam selfie
-          outCtx.drawImage(personCanvas, 0, 0, w, h);
-          outCtx.restore();
+          // Gentle purple/blue cinematic grade across the complete frame; no warping or glitch on the person.
+          out.save();
+          out.globalCompositeOperation = 'soft-light';
+          out.fillStyle = 'rgba(91, 54, 160, 0.075)';
+          out.fillRect(0, 0, width, height);
+          out.globalCompositeOperation = 'screen';
+          const coolGlow = out.createLinearGradient(0, 0, width, height);
+          coolGlow.addColorStop(0, 'rgba(90, 43, 170, 0.035)');
+          coolGlow.addColorStop(1, 'rgba(18, 105, 190, 0.045)');
+          out.fillStyle = coolGlow;
+          out.fillRect(0, 0, width, height);
+          out.restore();
         } catch (error) {
-          console.error('Gagal menyusun frame:', error);
-          const now = Date.now();
-          if (now - lastErrorTime > 2500) {
-            statusEl.textContent = 'Terjadi masalah saat memproses frame';
-            lastErrorTime = now;
-          }
+          console.error('Frame composition error:', error);
         }
       }
 
-      async function renderLoop() {
+      async function renderLoop(now = 0) {
         if (!running) return;
-        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !processing && segmenter) {
+        if (now - lastFrame >= frameInterval && video.readyState >= 2 && !processing && ai) {
+          lastFrame = now;
           processing = true;
-          try {
-            await segmenter.send({ image: video });
-          } catch (error) {
-            console.error('Segmentation error:', error);
-            statusEl.textContent = 'Model AI gagal memproses gambar';
-          } finally {
-            processing = false;
-          }
+          try { await ai.send({ image: video }); }
+          catch (error) { console.error('Segmentation error:', error); }
+          finally { processing = false; }
         }
         if (running) loopId = requestAnimationFrame(renderLoop);
       }
 
-      async function refreshCameraList(selectedId = '') {
-        if (!navigator.mediaDevices?.enumerateDevices) return;
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const cameras = devices.filter(device => device.kind === 'videoinput');
-        cameraSelect.innerHTML = '';
-        cameras.forEach((camera, index) => {
-          const option = document.createElement('option');
-          option.value = camera.deviceId;
-          option.textContent = camera.label || `Camera ${index + 1}`;
-          cameraSelect.appendChild(option);
-        });
-        const activeId = selectedId || stream?.getVideoTracks()[0]?.getSettings().deviceId || '';
-        if (activeId) cameraSelect.value = activeId;
-        cameraSelect.disabled = cameras.length === 0 || !running;
+      async function listCameras() {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        devices = list.filter(d => d.kind === 'videoinput');
+        const currentId = stream?.getVideoTracks()[0]?.getSettings()?.deviceId;
+        const found = devices.findIndex(d => d.deviceId === currentId);
+        activeDevice = found >= 0 ? found : 0;
+        switchBtn.disabled = devices.length < 2;
       }
 
       async function openCamera(deviceId = '') {
-        const constraints = {
+        const next = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: deviceId
             ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
             : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
-        };
-        const nextStream = await navigator.mediaDevices.getUserMedia(constraints);
-        const previousStream = stream;
-        stream = nextStream;
-        video.srcObject = nextStream;
-        await video.play();
-        if (previousStream && previousStream !== nextStream) {
-          previousStream.getTracks().forEach(track => track.stop());
-        }
-        await new Promise(resolve => {
-          if (video.videoWidth) return resolve();
-          video.addEventListener('loadedmetadata', resolve, { once: true });
         });
-        setFrameSize();
-        await refreshCameraList(nextStream.getVideoTracks()[0]?.getSettings().deviceId || deviceId);
+        const previous = stream;
+        stream = next;
+        video.srcObject = next;
+        await video.play();
+        await new Promise(resolve => {
+          if (video.videoWidth) resolve();
+          else video.addEventListener('loadedmetadata', resolve, { once: true });
+        });
+        if (previous) previous.getTracks().forEach(track => track.stop());
+        setSize();
+        await listCameras();
       }
 
       async function startCamera() {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          statusEl.textContent = 'Browser tidak mendukung akses kamera';
-          alert('Akses kamera memerlukan browser modern dan halaman HTTPS.');
-          return;
-        }
+        if (!navigator.mediaDevices?.getUserMedia) return;
         startBtn.disabled = true;
-        statusEl.textContent = 'Memuat model AI dan kamera…';
         try {
-          if (!segmenter) {
-            if (typeof SelfieSegmentation === 'undefined') {
-              throw new Error('Library MediaPipe tidak berhasil dimuat. Periksa koneksi internet.');
-            }
-            segmenter = new SelfieSegmentation({
+          if (!ai) {
+            if (typeof SelfieSegmentation === 'undefined') throw new Error('MediaPipe failed to load');
+            ai = new SelfieSegmentation({
               locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
             });
-            segmenter.setOptions({ modelSelection: 1 });
-            segmenter.onResults(onResults);
+            ai.setOptions({ modelSelection: 1 });
+            ai.onResults(onResults);
           }
           await openCamera();
           running = true;
-          placeholder.hidden = true;
+          lastFrame = 0;
           stopBtn.disabled = false;
           photoBtn.disabled = false;
-          cameraSelect.disabled = false;
-          statusEl.textContent = 'AI ACTIVE · BACKGROUND GLITCH ON';
           renderLoop();
         } catch (error) {
           console.error(error);
           startBtn.disabled = false;
-          statusEl.textContent = error.name === 'NotAllowedError' ? 'Izin kamera ditolak' : 'Kamera/model AI gagal dimulai';
-          alert(`${error.message || 'Kamera tidak dapat diakses.'}\n\nPastikan izin kamera diberikan, gunakan HTTPS, dan koneksi internet aktif untuk memuat model AI.`);
           if (stream) stream.getTracks().forEach(track => track.stop());
           stream = null;
         }
       }
 
       async function switchCamera() {
-        if (!running || !cameraSelect.value) return;
-        const wantedId = cameraSelect.value;
-        statusEl.textContent = 'Mengganti kamera…';
-        cameraSelect.disabled = true;
+        if (!running || devices.length < 2) return;
+        const nextIndex = (activeDevice + 1) % devices.length;
         try {
-          await openCamera(wantedId);
-          statusEl.textContent = 'Kamera berhasil diganti';
+          switchBtn.disabled = true;
+          await openCamera(devices[nextIndex].deviceId);
         } catch (error) {
           console.error(error);
-          statusEl.textContent = 'Tidak dapat mengganti kamera';
-          alert('Kamera yang dipilih tidak dapat dibuka. Pilih kamera lain.');
         } finally {
-          cameraSelect.disabled = false;
+          switchBtn.disabled = devices.length < 2;
         }
       }
 
@@ -423,41 +364,33 @@
         stream = null;
         video.pause();
         video.srcObject = null;
-        outCtx.clearRect(0, 0, output.width, output.height);
-        placeholder.hidden = false;
+        out.clearRect(0, 0, width, height);
         startBtn.disabled = false;
         stopBtn.disabled = true;
+        switchBtn.disabled = true;
         photoBtn.disabled = true;
-        cameraSelect.disabled = true;
-        statusEl.textContent = 'Kamera berhenti';
       }
 
       function savePhoto() {
         if (!running) return;
         output.toBlob(blob => {
-          if (!blob) {
-            statusEl.textContent = 'Foto gagal disimpan';
-            return;
-          }
+          if (!blob) return;
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
-          link.download = 'nebula-cyberpunk-camera.png';
+          link.download = 'night-drive-camera.png';
           link.click();
-          URL.revokeObjectURL(url);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
         }, 'image/png');
       }
 
       startBtn.addEventListener('click', startCamera);
       stopBtn.addEventListener('click', stopCamera);
+      switchBtn.addEventListener('click', switchCamera);
       photoBtn.addEventListener('click', savePhoto);
-      cameraSelect.addEventListener('change', switchCamera);
-      window.addEventListener('resize', () => {
-        if (running && video.videoWidth) setFrameSize();
-      });
       window.addEventListener('pagehide', () => {
         if (stream) stream.getTracks().forEach(track => track.stop());
-        if (segmenter) segmenter.close();
+        if (ai) ai.close();
       });
     })();
   </script>
