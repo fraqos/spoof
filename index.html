@@ -8,12 +8,12 @@
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #05040c; }
-    body { font-family: system-ui, sans-serif; }
-    #stage { position: fixed; inset: 0; overflow: hidden; background: #080512; }
-    #output { display: block; width: 100%; height: 100%; object-fit: contain; }
+    html, body { width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; background: #05040c; overscroll-behavior: none; }
+    body { font-family: system-ui, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    #stage { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; min-height: -webkit-fill-available; overflow: hidden; background: #080512; }
+    #output { display: block; width: 100%; height: 100%; object-fit: fill; }
     .dock {
-      position: absolute; z-index: 5; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+      position: absolute; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px);
       transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
       padding: 9px; border: 1px solid #c4a7ff35; border-radius: 18px;
       background: #090713a8; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
@@ -32,8 +32,11 @@
     #startAction { color: #fff; background: linear-gradient(145deg, #7136b9, #155eae); border-color: #a47affaa; }
     #startAction svg { fill: currentColor; stroke: none; }
     @media (max-width: 560px) {
-      .dock { bottom: max(14px, env(safe-area-inset-bottom)); gap: 7px; padding: 7px; border-radius: 16px; }
-      .action { width: 44px; height: 44px; border-radius: 12px; }
+      .dock { bottom: calc(env(safe-area-inset-bottom) + 16px); gap: 8px; padding: 8px; border-radius: 17px; }
+      .action { width: 48px; height: 48px; border-radius: 14px; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .dock { left: auto; right: calc(env(safe-area-inset-right) + 14px); bottom: 50%; transform: translateY(50%); flex-direction: column; }
     }
   </style>
 </head>
@@ -56,12 +59,18 @@
     </div>
   </main>
 
-  <video id="camera" autoplay playsinline muted style="display:none"></video>
+  <video id="camera" autoplay playsinline webkit-playsinline muted aria-hidden="true"></video>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+  <style>
+    /* Keep the inline camera alive on iOS Safari without showing the raw feed. */
+    #camera { position: fixed; width: 2px; height: 2px; left: -10px; top: -10px; opacity: 0; pointer-events: none; }
+    button { -webkit-appearance: none; appearance: none; touch-action: manipulation; }
+  </style>
   <script>
     (() => {
       'use strict';
       const video = document.getElementById('camera');
+      const stage = document.getElementById('stage');
       const output = document.getElementById('output');
       const out = output.getContext('2d', { alpha: false });
       const startBtn = document.getElementById('startAction');
@@ -69,6 +78,10 @@
       const switchBtn = document.getElementById('switchAction');
       const photoBtn = document.getElementById('photoAction');
 
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const frameCanvas = document.createElement('canvas');
+      const frameCtx = frameCanvas.getContext('2d', { alpha: false });
       const maskCanvas = document.createElement('canvas');
       const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
       const personCanvas = document.createElement('canvas');
@@ -85,10 +98,16 @@
       let running = false;
       let processing = false;
       let loopId = 0;
-      let width = 960;
-      let height = 540;
+      let width = 480;
+      let height = 854;
       let lastFrame = 0;
-      const frameInterval = 1000 / 24;
+      let maskHistory = new Float32Array(0);
+      let maskRaw = new Uint8Array(0);
+      let maskHorizontal = new Uint8Array(0);
+      let maskExpanded = new Uint8Array(0);
+      // iPhone 16 gets a mobile-safe processing budget to reduce heat and frame drops.
+      const frameInterval = 1000 / (isIOS ? 20 : 24);
+      const maxCanvasPixels = isIOS ? 620000 : 900000;
 
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       const rand = (n, seed) => {
@@ -97,15 +116,49 @@
       };
 
       function setSize() {
-        const vw = video.videoWidth || 1280;
-        const vh = video.videoHeight || 720;
-        const scale = Math.min(1, 960 / vw, 720 / vh);
-        width = Math.max(2, Math.round(vw * scale));
-        height = Math.max(2, Math.round(vh * scale));
-        [output, maskCanvas, personCanvas, sourceCanvas, backgroundCanvas].forEach(c => {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, isIOS ? 1.45 : 1.6);
+        let w = Math.max(2, Math.round(rect.width * dpr));
+        let h = Math.max(2, Math.round(rect.height * dpr));
+        const pixelScale = Math.min(1, Math.sqrt(maxCanvasPixels / (w * h)));
+        w = Math.max(2, Math.round(w * pixelScale));
+        h = Math.max(2, Math.round(h * pixelScale));
+        if (w === width && h === height && output.width === w && output.height === h) return;
+        width = w;
+        height = h;
+        [output, frameCanvas, maskCanvas, personCanvas, sourceCanvas, backgroundCanvas].forEach(c => {
           c.width = width;
           c.height = height;
         });
+        frameCtx.imageSmoothingEnabled = true;
+        frameCtx.imageSmoothingQuality = 'high';
+        const pixels = width * height;
+        maskHistory = new Float32Array(pixels);
+        maskRaw = new Uint8Array(pixels);
+        maskHorizontal = new Uint8Array(pixels);
+        maskExpanded = new Uint8Array(pixels);
+      }
+
+      // Crop to the phone's current screen shape, then mirror the selfie once.
+      // AI segmentation and final composition therefore use exactly the same framing.
+      function drawCameraFrame() {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (!vw || !vh) return;
+        const targetRatio = width / height;
+        const sourceRatio = vw / vh;
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (sourceRatio > targetRatio) {
+          sw = vh * targetRatio;
+          sx = (vw - sw) / 2;
+        } else {
+          sh = vw / targetRatio;
+          sy = (vh - sh) / 2;
+        }
+        frameCtx.save();
+        frameCtx.setTransform(-1, 0, 0, 1, width, 0);
+        frameCtx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+        frameCtx.restore();
       }
 
       function drawBokeh(ctx, w, h, t) {
@@ -133,8 +186,7 @@
         ctx.fillStyle = base;
         ctx.fillRect(0, 0, w, h);
 
-        // Out-of-focus neon city glow.
-        const halo = ctx.createRadialGradient(w * .53, h * .42, 4, w * .53, h * .42, w * .72);
+        const halo = ctx.createRadialGradient(w * .53, h * .42, 4, w * .53, h * .42, Math.max(w, h) * .72);
         halo.addColorStop(0, '#54247c38');
         halo.addColorStop(.45, '#153d7830');
         halo.addColorStop(1, '#00000000');
@@ -142,7 +194,6 @@
         ctx.fillRect(0, 0, w, h);
         drawBokeh(ctx, w, h, t);
 
-        // Defocused skyline silhouettes.
         ctx.save();
         ctx.filter = 'blur(9px)';
         for (let i = 0; i < 22; i++) {
@@ -154,7 +205,6 @@
         }
         ctx.restore();
 
-        // Long exposure light trails moving across the background.
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
         for (let i = 0; i < 24; i++) {
@@ -175,7 +225,6 @@
           ctx.shadowBlur = 12;
           ctx.fillRect(x, y, length, thickness);
         }
-        // Vertical neon signs, blurred and drifting subtly.
         for (let i = 0; i < 10; i++) {
           const x = (rand(i, 72) * w + t * (.004 + rand(i, 71) * .003)) % w;
           const y = h * (.18 + rand(i, 73) * .42);
@@ -187,7 +236,6 @@
         }
         ctx.restore();
 
-        // Soft motion smear on the background only.
         ctx.save();
         ctx.globalAlpha = .22;
         ctx.filter = 'blur(13px)';
@@ -199,7 +247,6 @@
         ctx.fillRect(0, h * .62, w, h * .2);
         ctx.restore();
 
-        // Faint analog texture and scanlines, never composited over the person.
         ctx.save();
         ctx.globalAlpha = .12;
         for (let y = 0; y < h; y += 4) {
@@ -207,7 +254,7 @@
           ctx.fillRect(0, y, w, 1);
         }
         const seed = Math.floor(t / 80);
-        for (let i = 0; i < 150; i++) {
+        for (let i = 0; i < 110; i++) {
           const x = rand(i + 100, seed) * w;
           const y = rand(i + 400, seed) * h;
           ctx.fillStyle = i % 2 ? '#b4a1ff' : '#66dfff';
@@ -216,8 +263,7 @@
         }
         ctx.restore();
 
-        // Night vignette.
-        const vignette = ctx.createRadialGradient(w * .5, h * .48, h * .16, w * .5, h * .48, w * .72);
+        const vignette = ctx.createRadialGradient(w * .5, h * .48, h * .16, w * .5, h * .48, Math.max(w, h) * .72);
         vignette.addColorStop(.45, '#00000000');
         vignette.addColorStop(1, '#02020bbd');
         ctx.fillStyle = vignette;
@@ -226,24 +272,75 @@
 
       function buildPersonLayer(results) {
         const w = width, h = height;
+        const pixels = w * h;
         sourceCtx.clearRect(0, 0, w, h);
         maskCtx.clearRect(0, 0, w, h);
         sourceCtx.drawImage(results.image, 0, 0, w, h);
         maskCtx.drawImage(results.segmentationMask, 0, 0, w, h);
-
         const image = sourceCtx.getImageData(0, 0, w, h);
         const mask = maskCtx.getImageData(0, 0, w, h);
         const src = image.data;
         const m = mask.data;
 
-        // Preserve the original person pixels; only create a soft alpha edge from AI confidence.
-        for (let p = 0, q = 0; p < src.length; p += 4, q += 4) {
-          const confidence = m[q];
-          let a = clamp((confidence - 26) / 172, 0, 1);
-          a = a * a * (3 - 2 * a);
-          src[p + 3] = Math.round(a * 255);
+        for (let i = 0, q = 0; i < pixels; i++, q += 4) maskRaw[i] = m[q];
+
+        // Lightweight 3x3 dilation helps retain moving hands/hair without
+        // the extra CPU cost of a wide filter on a phone.
+        for (let y = 0; y < h; y++) {
+          const row = y * w;
+          for (let x = 0; x < w; x++) {
+            const i = row + x;
+            const left = row + Math.max(0, x - 1);
+            const right = row + Math.min(w - 1, x + 1);
+            maskHorizontal[i] = Math.max(maskRaw[left], maskRaw[i], maskRaw[right]);
+          }
+        }
+        for (let y = 0; y < h; y++) {
+          const row = y * w;
+          const up = Math.max(0, y - 1) * w;
+          const down = Math.min(h - 1, y + 1) * w;
+          for (let x = 0; x < w; x++) {
+            const i = row + x;
+            maskExpanded[i] = Math.max(maskHorizontal[up + x], maskHorizontal[i], maskHorizontal[down + x]);
+          }
+        }
+
+        const now = performance.now();
+        const frameBlend = clamp((now - lastFrame) / 90, 0.10, 0.26);
+        for (let i = 0, p = 0; i < pixels; i++, p += 4) {
+          const confidence = maskExpanded[i] / 255;
+          let current = clamp((confidence - 0.055) / 0.43, 0, 1);
+          current = current * current * (3 - 2 * current);
+          const previous = maskHistory[i];
+          const change = Math.abs(current - previous);
+          const stable = change > 0.24 ? current : current * (1 - frameBlend) + previous * frameBlend;
+          maskHistory[i] = stable;
+
+          const r = src[p], g = src[p + 1], b = src[p + 2];
+          const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const scan = (Math.floor(i / w) % 4 === 0) ? 0.88 : 1;
+          const texture = ((i * 17 + Math.floor(now / 70) * 13) % 11) - 5;
+          const shade = clamp(scan * (1 + texture / 420), 0.82, 1.04);
+          src[p] = clamp((luminance * 0.10 + 2) * shade, 0, 255);
+          src[p + 1] = clamp((luminance * 0.39 + 12) * shade, 0, 255);
+          src[p + 2] = clamp((luminance * 0.96 + 42) * shade, 0, 255);
+          // Translucent blue phosphor look; solid enough to hide the original background.
+          src[p + 3] = Math.round(clamp(stable, 0, 1) * 0.96 * 255);
         }
         personCtx.putImageData(image, 0, 0);
+        personCtx.save();
+        personCtx.globalCompositeOperation = 'source-atop';
+        personCtx.globalAlpha = 0.15;
+        const sheen = personCtx.createLinearGradient(0, 0, w, h);
+        sheen.addColorStop(0, '#704bff');
+        sheen.addColorStop(.52, '#168dff');
+        sheen.addColorStop(1, '#53f2ff');
+        personCtx.fillStyle = sheen;
+        personCtx.fillRect(0, 0, w, h);
+        personCtx.globalAlpha = 0.11;
+        personCtx.fillStyle = '#b8f2ff';
+        for (let y = 2; y < h; y += 5) personCtx.fillRect(0, y, w, 1);
+        personCtx.restore();
       }
 
       function onResults(results) {
@@ -253,24 +350,15 @@
           drawNightDriveBackground(bg, width, height, performance.now());
           out.clearRect(0, 0, width, height);
           out.drawImage(backgroundCanvas, 0, 0);
-          // Mirror the clean, sharp person after rendering all background effects.
           out.save();
-          out.translate(width, 0);
-          out.scale(-1, 1);
-          out.drawImage(personCanvas, 0, 0, width, height);
-          out.restore();
-
-          // Gentle purple/blue cinematic grade across the complete frame; no warping or glitch on the person.
-          out.save();
-          out.globalCompositeOperation = 'soft-light';
-          out.fillStyle = 'rgba(91, 54, 160, 0.075)';
-          out.fillRect(0, 0, width, height);
           out.globalCompositeOperation = 'screen';
-          const coolGlow = out.createLinearGradient(0, 0, width, height);
-          coolGlow.addColorStop(0, 'rgba(90, 43, 170, 0.035)');
-          coolGlow.addColorStop(1, 'rgba(18, 105, 190, 0.045)');
-          out.fillStyle = coolGlow;
-          out.fillRect(0, 0, width, height);
+          out.globalAlpha = 0.24;
+          out.filter = 'blur(11px)';
+          out.drawImage(personCanvas, 0, 0, width, height);
+          out.filter = 'none';
+          out.globalAlpha = 1;
+          out.globalCompositeOperation = 'source-over';
+          out.drawImage(personCanvas, 0, 0, width, height);
           out.restore();
         } catch (error) {
           console.error('Frame composition error:', error);
@@ -279,12 +367,18 @@
 
       async function renderLoop(now = 0) {
         if (!running) return;
+        setSize();
         if (now - lastFrame >= frameInterval && video.readyState >= 2 && !processing && ai) {
           lastFrame = now;
           processing = true;
-          try { await ai.send({ image: video }); }
-          catch (error) { console.error('Segmentation error:', error); }
-          finally { processing = false; }
+          try {
+            drawCameraFrame();
+            await ai.send({ image: frameCanvas });
+          } catch (error) {
+            console.error('Segmentation error:', error);
+          } finally {
+            processing = false;
+          }
         }
         if (running) loopId = requestAnimationFrame(renderLoop);
       }
@@ -299,21 +393,26 @@
       }
 
       async function openCamera(deviceId = '') {
-        const next = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: deviceId
-            ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
-        });
+        const common = {
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30, max: 30 }
+        };
+        const videoConstraint = deviceId
+          ? { ...common, deviceId: { exact: deviceId } }
+          : { ...common, facingMode: { ideal: 'user' } };
+        const next = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraint });
         const previous = stream;
         stream = next;
         video.srcObject = next;
+        video.muted = true;
+        video.playsInline = true;
         await video.play();
         await new Promise(resolve => {
           if (video.videoWidth) resolve();
           else video.addEventListener('loadedmetadata', resolve, { once: true });
         });
-        if (previous) previous.getTracks().forEach(track => track.stop());
+        if (previous && previous !== next) previous.getTracks().forEach(track => track.stop());
         setSize();
         await listCameras();
       }
@@ -327,17 +426,18 @@
             ai = new SelfieSegmentation({
               locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
             });
-            ai.setOptions({ modelSelection: 1 });
+            ai.setOptions({ modelSelection: 0 });
             ai.onResults(onResults);
           }
           await openCamera();
+          maskHistory.fill(0);
           running = true;
           lastFrame = 0;
           stopBtn.disabled = false;
           photoBtn.disabled = false;
           renderLoop();
         } catch (error) {
-          console.error(error);
+          console.error('Camera start failed:', error);
           startBtn.disabled = false;
           if (stream) stream.getTracks().forEach(track => track.stop());
           stream = null;
@@ -346,12 +446,20 @@
 
       async function switchCamera() {
         if (!running || devices.length < 2) return;
-        const nextIndex = (activeDevice + 1) % devices.length;
+        const oldDeviceId = stream?.getVideoTracks()[0]?.getSettings()?.deviceId || '';
+        const nextDeviceId = devices[(activeDevice + 1) % devices.length]?.deviceId;
+        if (!nextDeviceId) return;
+        switchBtn.disabled = true;
+        const oldStream = stream;
         try {
-          switchBtn.disabled = true;
-          await openCamera(devices[nextIndex].deviceId);
+          // iOS Safari often needs the current camera released before opening another lens.
+          if (oldStream) oldStream.getTracks().forEach(track => track.stop());
+          stream = null;
+          await openCamera(nextDeviceId);
+          maskHistory.fill(0);
         } catch (error) {
-          console.error(error);
+          console.error('Camera switch failed:', error);
+          try { await openCamera(oldDeviceId); } catch (restoreError) { console.error(restoreError); }
         } finally {
           switchBtn.disabled = devices.length < 2;
         }
@@ -365,33 +473,50 @@
         video.pause();
         video.srcObject = null;
         out.clearRect(0, 0, width, height);
+        maskHistory.fill(0);
         startBtn.disabled = false;
         stopBtn.disabled = true;
         switchBtn.disabled = true;
         photoBtn.disabled = true;
       }
 
-      function savePhoto() {
+      async function savePhoto() {
         if (!running) return;
-        output.toBlob(blob => {
-          if (!blob) return;
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = 'night-drive-camera.png';
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        }, 'image/png');
+        const blob = await new Promise(resolve => {
+          if (output.toBlob) output.toBlob(resolve, 'image/png');
+          else {
+            const data = output.toDataURL('image/png');
+            const binary = atob(data.split(',')[1]);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            resolve(new Blob([bytes], { type: 'image/png' }));
+          }
+        });
+        if (!blob) return;
+        const file = new File([blob], 'night-drive-camera.png', { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+          try { await navigator.share({ files: [file] }); return; }
+          catch (error) { if (error?.name === 'AbortError') return; }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
       }
 
       startBtn.addEventListener('click', startCamera);
       stopBtn.addEventListener('click', stopCamera);
       switchBtn.addEventListener('click', switchCamera);
       photoBtn.addEventListener('click', savePhoto);
+      window.addEventListener('resize', setSize, { passive: true });
+      window.addEventListener('orientationchange', () => setTimeout(setSize, 250), { passive: true });
       window.addEventListener('pagehide', () => {
         if (stream) stream.getTracks().forEach(track => track.stop());
         if (ai) ai.close();
       });
+      setSize();
     })();
   </script>
 </body>
