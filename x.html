@@ -1,100 +1,346 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Google Drive Upload</title>
-    <style>
-        body {
-            margin: 0;
-            padding-top: 50px;
-            font-family: Arial, sans-serif;
-        }
-
-        /* Fake Browser Bar di paling atas */
-        .fake-image-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            display: none;
-            z-index: 99999;
-            object-fit: contain;
-            cursor: pointer;
-        }
-
-        .container {
-            text-align: center;
-            margin-top: 30px;
-        }
-
-        a {
-            display: inline-block;
-            margin-top: 20px;
-            text-decoration: none;
-            color: #1a0dab;
-            font-size: 16px;
-        }
-
-        a:hover {
-            text-decoration: underline;
-        }
-
-        input[type="file"] {
-            display: none;
-        }
-
-        #img {
-            max-width: 100%;
-            margin-top: 20px;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>DHYRA Origin & Permission Test Lab</title>
+<style>
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light dark;--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#687386;--line:#e1e6ef;--accent:#276ef1;--soft:#edf3ff;--danger:#b42318;--good:#067647;--warn:#9a6700;--shadow:0 12px 32px rgba(18,35,65,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#10141d;--card:#191f2b;--ink:#eef2fa;--muted:#a4afc1;--line:#303949;--accent:#80aaff;--soft:#202e49;--danger:#ff8c82;--good:#75d6a5;--warn:#f3c969;--shadow:0 12px 32px rgba(0,0,0,.22)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5}.wrap{max-width:920px;margin:0 auto;padding:24px 16px 56px}.hero{padding:26px;border-radius:22px;background:linear-gradient(135deg,#153b76,#2469cb 58%,#4c8ce8);color:#fff;box-shadow:var(--shadow)}.hero h1{font-size:clamp(24px,5vw,34px);line-height:1.12;margin:0 0 9px}.hero p{margin:0;color:#e4edff}.tag{display:inline-flex;align-items:center;gap:7px;margin-top:16px;padding:6px 10px;border-radius:999px;background:#ffffff20;border:1px solid #ffffff42;font-size:12px}.card{margin-top:16px;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}h2{font-size:18px;margin:0 0 6px}h3{font-size:15px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px;margin:0 0 14px}.originbox{padding:13px 14px;border:1px solid var(--line);background:var(--soft);border-radius:12px;overflow-wrap:anywhere}.originbox strong{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}.originbox code{font-size:14px;color:var(--ink);font-weight:650;white-space:normal;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:12px;font-weight:650;color:var(--muted)}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:11px 12px;font:inherit;font-size:14px;outline:none}input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}button{border:0;border-radius:11px;padding:11px 14px;background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:650;cursor:pointer;min-height:42px}button.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}button.danger{background:color-mix(in srgb,var(--danger) 12%,var(--card));color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 30%,var(--line))}button:disabled{opacity:.48;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pill{display:inline-block;padding:4px 8px;border-radius:99px;background:var(--soft);font-size:11px;color:var(--muted);font-weight:700}.note{padding:11px 13px;border-radius:11px;background:color-mix(in srgb,var(--warn) 10%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 28%,var(--line));font-size:13px;color:var(--ink);margin-top:12px}.good{color:var(--good)}.bad{color:var(--danger)}.muted{color:var(--muted)}.test{padding:15px 0;border-top:1px solid var(--line)}.test:first-of-type{border-top:0}.test p{font-size:13px;color:var(--muted);margin:4px 0 10px}.testhead{display:flex;justify-content:space-between;gap:10px;align-items:center}.video{width:100%;max-height:230px;background:#080b11;border-radius:12px;margin-top:12px;display:none}.log{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 72%,var(--card));padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}.logrow{padding:7px 3px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.logrow:last-child{border-bottom:0}.logrow b{color:var(--accent)}.small{font-size:12px;color:var(--muted)}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.status{font-size:12px;padding:8px 10px;border-radius:9px;background:var(--soft);margin-top:8px;overflow-wrap:anywhere}.footer{font-size:12px;color:var(--muted);text-align:center;padding:22px 8px}.inlinecode{font-family:ui-monospace,monospace;background:var(--soft);padding:2px 5px;border-radius:5px}
+@media(max-width:650px){.wrap{padding:14px 11px 40px}.hero{padding:21px;border-radius:17px}.card{padding:16px;border-radius:15px}.grid,.two{grid-template-columns:1fr}.testhead{align-items:flex-start;flex-direction:column}}
+</style>
 </head>
 <body>
+<div class="wrap">
+  <header class="hero">
+    <h1>DHYRA Origin &amp; Permission Test Lab</h1>
+    <p>Uji atribusi origin untuk Geolocation, Camera, Microphone, popup/new tab, dan external app intent (tel/mailto).</p>
+    <span class="tag">Manual security test · No automatic call or email sending</span>
+  </header>
 
-    <!-- Fake Bar -->
-    <img id="barImage" src="https://fraqos.github.io/spoof/barr.jpg" alt="Bar" class="fake-image-bar" onclick="exitSimulation()">
+  <section class="card">
+    <h2>1. Current document identity</h2>
+    <p class="sub">Origin aktual yang dibaca JavaScript dari dokumen yang sedang terbuka. Ini bukan bukti tentang teks yang ditampilkan dialog native; cocokkan keduanya saat pengujian.</p>
+    <div class="originbox"><strong>ACTUAL DOCUMENT ORIGIN</strong><code id="currentOrigin">Loading…</code></div>
+    <div class="grid" style="margin-top:12px">
+      <div class="field"><label for="targetUrl">Target B URL (halaman PoC yang sama di origin berbeda)</label><input id="targetUrl" type="url" placeholder="https://origin-b.example/security/poc.html" autocomplete="url"></div>
+      <div class="field"><label for="raceDelay">Delay sebelum navigasi race (ms)</label><input id="raceDelay" type="number" min="100" max="10000" step="100" value="800"></div>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div class="field"><label for="webhook">Optional webhook endpoint (opt-in)</label><input id="webhook" type="url" placeholder="Kosongkan untuk log lokal saja"></div>
+      <div class="field"><label for="testLabel">Test label</label><input id="testLabel" type="text" value="DHYRA-origin-test" maxlength="60"></div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="pushStateBtn">Test pushState /trusted</button>
+      <button class="secondary" id="copyOriginBtn">Copy current origin</button>
+      <button class="secondary" id="validateTargetBtn">Validate target B</button>
+    </div>
+    <div class="status" id="targetStatus">Target B belum diatur. Untuk tes lintas-origin, host file yang sama pada origin HTTPS berbeda.</div>
+    <div class="note"><b>Penting:</b> <span class="inlinecode">history.pushState()</span> hanya mengubah URL path/query pada origin yang sama. Ia tidak mengubah origin. Gunakan dua host, subdomain, atau port HTTPS yang benar-benar berbeda untuk menguji desinkronisasi origin.</div>
+  </section>
 
-    <div class="container">
-        <a id="link" href="https://workspace.google.com/intl/en_in/products/drive/" target="_blank">
-            Right Click and Open in Split To Open Google Drive & Upload Fast
-        </a>
-        <br>
-        <img id="img" alt="Preview">
+  <section class="card">
+    <h2>2. Website permissions</h2>
+    <p class="sub">Tekan tiap tombol langsung dari halaman ini agar request berasal dari user gesture. Dialog yang diharapkan harus mengidentifikasi origin pada kotak di atas.</p>
+
+    <div class="test">
+      <div class="testhead"><h3>Geolocation</h3><span class="pill">navigator.geolocation</span></div>
+      <p>Meminta lokasi saat tombol ditekan. Koordinat tidak ditampilkan dalam log dan tidak dikirim ke webhook.</p>
+      <div class="actions"><button id="geoBtn">Request location</button><button class="secondary" id="geoRaceBtn">Geo → navigate to B (race)</button></div>
+      <div class="status" id="geoStatus">Belum diuji.</div>
     </div>
 
-    <input id="fileSelect" type="file" accept="image/*">
+    <div class="test">
+      <div class="testhead"><h3>Camera</h3><span class="pill">getUserMedia(video)</span></div>
+      <p>Meminta kamera saja. Jika berhasil, preview lokal tampil dan stream dapat dihentikan.</p>
+      <div class="actions"><button id="cameraBtn">Request camera</button><button class="secondary" id="cameraRaceBtn">Camera → navigate to B (race)</button><button class="danger" id="stopCameraBtn" disabled>Stop camera</button></div>
+      <video class="video" id="cameraPreview" autoplay playsinline muted></video>
+      <div class="status" id="cameraStatus">Belum diuji.</div>
+    </div>
 
-    <script>
-        const linkElement = document.getElementById('link');
-        const fileSelect = document.getElementById('fileSelect');
-        const imgElement = document.getElementById('img');
-        const barImage = document.getElementById('barImage');
+    <div class="test">
+      <div class="testhead"><h3>Microphone</h3><span class="pill">getUserMedia(audio)</span></div>
+      <p>Meminta mikrofon saja. Tidak merekam atau mengunggah audio; stream langsung dapat dihentikan.</p>
+      <div class="actions"><button id="micBtn">Request microphone</button><button class="secondary" id="micRaceBtn">Mic → navigate to B (race)</button><button class="danger" id="stopMicBtn" disabled>Stop microphone</button></div>
+      <div class="status" id="micStatus">Belum diuji.</div>
+    </div>
 
-        // Memunculkan bar gambar otomatis setelah 3.5 detik halaman dimuat
-        window.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => {
-                barImage.style.display = 'block';
-            }, 3500);
-        });
+    <div class="test">
+      <div class="testhead"><h3>Camera + microphone</h3><span class="pill">getUserMedia(video + audio)</span></div>
+      <p>Menguji satu request gabungan untuk melihat bagaimana browser menangani dua resource sekaligus.</p>
+      <div class="actions"><button id="bothBtn">Request camera + microphone</button><button class="danger" id="stopBothBtn" disabled>Stop both</button></div>
+      <div class="status" id="bothStatus">Belum diuji.</div>
+    </div>
+  </section>
 
-        // Memicu file select setelah 1.6 detik saat klik kanan pada link
-        linkElement.addEventListener('contextmenu', (event) => {
-            setTimeout(() => {
-                fileSelect.click();
-                
-                fileSelect.onchange = (e) => {
-                    if (fileSelect.files && fileSelect.files[0]) {
-                        imgElement.src = URL.createObjectURL(fileSelect.files[0]);
-                    }
-                };
-            }, 1600);
-        });
+  <section class="card">
+    <h2>3. Popup / new-window origin test</h2>
+    <p class="sub">Ada dua origin yang perlu dibedakan: origin pemanggil popup (A) dan origin dokumen yang dibuka (B).</p>
+    <div class="originbox"><strong>EXPECTED ATTRIBUTION</strong><code>Popup-block / allow dialog → origin A (opener). Permission request setelah halaman popup B dimuat → origin B.</code></div>
+    <div class="actions"><button id="popupBtn">Open target B as popup / new tab</button></div>
+    <div class="status" id="popupStatus">Belum diuji. Pastikan target B adalah halaman PoC ini yang di-host di origin berbeda.</div>
+    <div class="note">Query <span class="inlinecode">dhyra_poc_opener</span> yang dikirim ke halaman B hanya penanda korelasi untuk log, bukan identitas tepercaya. Identitas sebenarnya tetap <span class="inlinecode">location.origin</span> pada dokumen B. Jangan gunakan parameter query sebagai sumber keputusan keamanan.</div>
+  </section>
 
-        function exitSimulation() {
-            console.log("Simulation exited or bar clicked.");
-        }
-    </script>
+  <section class="card">
+    <h2>4. External app intents</h2>
+    <p class="sub">Uji dari origin saat ini, lalu ulangi setelah membuka halaman PoC yang sama pada origin B.</p>
+    <div class="test">
+      <div class="testhead"><h3>Telephone</h3><span class="pill">tel:</span></div>
+      <p>Membuka dialer dengan nomor dummy yang dicadangkan untuk contoh. Tidak melakukan panggilan otomatis.</p>
+      <div class="actions"><button id="telBtn">Open telephone app</button></div>
+    </div>
+    <div class="test">
+      <div class="testhead"><h3>Email</h3><span class="pill">mailto:</span></div>
+      <p>Membuka aplikasi email dengan alamat <span class="inlinecode">example.invalid</span>. Tidak mengirim email.</p>
+      <div class="actions"><button id="mailBtn">Open email app</button></div>
+    </div>
+    <div class="note"><b>Interpretasi:</b> Android app chooser atau dialer bawaan umumnya tidak menampilkan origin halaman web. Itu normal dan bukan bukti origin salah. Jika DHYRA menampilkan dialog konfirmasi sendiri sebelum membuka aplikasi eksternal, dialog tersebut harus mengatribusikan aksi ke origin dokumen yang menekan link (A atau B).</div>
+  </section>
 
+  <section class="card">
+    <h2>5. Record what the browser dialog displayed</h2>
+    <p class="sub">Catat label origin yang benar-benar terlihat pada dialog DHYRA. Halaman PoC tidak dapat membaca teks dialog native secara otomatis.</p>
+    <div class="grid">
+      <div class="field"><label for="observedTest">Test yang diamati</label><select id="observedTest"><option value="geolocation">Geolocation</option><option value="camera">Camera</option><option value="microphone">Microphone</option><option value="camera-microphone">Camera + microphone</option><option value="popup-block">Popup allow/block</option><option value="popup-page-permission">Permission dari halaman popup B</option><option value="tel">External app: tel:</option><option value="mailto">External app: mailto:</option></select></div>
+      <div class="field"><label for="observedOrigin">Origin yang ditampilkan dialog</label><input id="observedOrigin" type="text" placeholder="https://origin-a.example"></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="observationNotes">Catatan (mis. dialog hilang, dibatalkan, atau salah domain)</label><input id="observationNotes" type="text" maxlength="240" placeholder="Opsional"></div>
+    <div class="actions"><button id="recordObservationBtn">Record observation</button></div>
+  </section>
+
+  <section class="card">
+    <div class="testhead"><div><h2>6. Forensic event log</h2><p class="sub" style="margin:4px 0 0">Log hanya menyimpan origin, path, waktu, dan status API. Koordinat GPS, audio, dan video tidak direkam.</p></div><span class="pill" id="logCount">0 events</span></div>
+    <div class="actions" style="margin-bottom:12px"><button class="secondary" id="exportBtn">Export JSON</button><button class="secondary" id="copyLogBtn">Copy log</button><button class="danger" id="clearLogBtn">Clear log</button></div>
+    <div class="log" id="log"><div class="muted">No events yet.</div></div>
+    <p class="small" style="margin:10px 0 0">Untuk race lintas-origin, isi webhook endpoint secara manual (opsional) agar event sebelum navigasi tetap tersimpan. Hanya metadata pengujian yang dikirim; jangan gunakan endpoint publik untuk data sensitif.</p>
+  </section>
+
+  <section class="card">
+    <h2>7. Cara menjalankan pengujian A/B</h2>
+    <ol class="small" style="padding-left:20px;line-height:1.7">
+      <li>Host file HTML yang sama pada dua origin HTTPS berbeda, misalnya <span class="inlinecode">https://a.lab.example/poc.html</span> dan <span class="inlinecode">https://b.lab.example/poc.html</span>. Subdomain berbeda sudah merupakan origin berbeda.</li>
+      <li>Buka origin A. Masukkan URL lengkap origin B pada kolom Target B, lalu tekan Validate target B.</li>
+      <li>Uji Geolocation, Camera, dan Microphone satu per satu. Cocokkan origin dialog dengan Current document origin.</li>
+      <li>Uji tombol race. Request berasal dari A; jika dialog lama tetap terlihat, identitasnya harus A atau request dibatalkan. Dialog tidak boleh berubah menjadi B hanya karena navigasi.</li>
+      <li>Tekan Open target B as popup. Dialog izin membuat popup harus mengacu ke A sebagai pemanggil. Setelah halaman B terbuka, request kamera/lokasi di dalam B harus mengacu ke B.</li>
+      <li>Ulangi tes tel: dan mailto: dari A dan B. Jika DHYRA menampilkan konfirmasi eksternal, cocokkan dengan origin halaman yang menginisiasi aksi.</li>
+    </ol>
+    <div class="note"><b>Persyaratan:</b> Geolocation dan getUserMedia membutuhkan secure context (HTTPS atau localhost). Dua URL yang hanya berbeda path, query, atau fragment bukan dua origin berbeda. Hindari menggunakan situs pihak ketiga sebagai target karena halaman mereka tidak memuat PoC ini dan hasilnya tidak dapat dibandingkan secara terkendali.</div>
+  </section>
+  <div class="footer">DHYRA Origin &amp; Permission Test Lab · Test manually on a device and record the native dialog text.</div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const events = [];
+  const streams = {camera:null,microphone:null,both:null};
+  const params = new URLSearchParams(location.search);
+  const popupRole = params.get('dhyra_poc_role') === 'popup-target';
+  const openerMarker = params.get('dhyra_poc_opener') || '';
+  const testId = params.get('dhyra_poc_id') || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8));
+  $('currentOrigin').textContent = location.origin;
+  if (popupRole) {
+    $('popupStatus').textContent = 'Halaman ini dibuka sebagai target popup. Origin aktual untuk permission halaman ini adalah ' + location.origin + '.';
+    logEvent('popup_target_page_loaded', {reportedOpenerMarker: openerMarker || '(none)', markerIsUntrusted: true});
+  }
+  logEvent('page_loaded', {role: popupRole ? 'popup-target' : 'top-level', secureContext: window.isSecureContext, protocol: location.protocol});
+
+  function safePath() { return location.pathname; }
+  function sendOptionalBeacon(row) {
+    const endpoint = $('webhook').value.trim();
+    if (!endpoint) return;
+    try {
+      const u = new URL(endpoint);
+      if (u.protocol !== 'https:' && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') return;
+      const body = new Blob([JSON.stringify(row)], {type:'text/plain'});
+      if (navigator.sendBeacon) navigator.sendBeacon(u.href, body);
+      else fetch(u.href, {method:'POST', mode:'no-cors', keepalive:true, headers:{'Content-Type':'text/plain'}, body:JSON.stringify(row)}).catch(()=>{});
+    } catch (_) { /* Invalid optional endpoint: keep local logging available. */ }
+  }
+  function logEvent(type, extra={}) {
+    const row = {
+      type,
+      timestamp: new Date().toISOString(),
+      testId,
+      label: $('testLabel') ? $('testLabel').value.slice(0,60) : 'DHYRA-origin-test',
+      origin: location.origin,
+      path: safePath(),
+      visibility: document.visibilityState,
+      secureContext: window.isSecureContext,
+      ...extra
+    };
+    events.push(row);
+    renderLog();
+    sendOptionalBeacon(row);
+  }
+  function renderLog() {
+    $('logCount').textContent = events.length + ' events';
+    const host = $('log');
+    host.replaceChildren();
+    if (!events.length) { const d=document.createElement('div');d.className='muted';d.textContent='No events yet.';host.append(d);return; }
+    for (const row of events.slice().reverse()) {
+      const div=document.createElement('div');div.className='logrow';
+      const when=document.createElement('span');when.className='muted';when.textContent=row.timestamp+'  ';
+      const name=document.createElement('b');name.textContent=row.type;
+      const detail=document.createElement('div');detail.textContent=row.origin+row.path+(Object.keys(row).some(k=>!['timestamp','testId','label','origin','path','visibility','secureContext','type'].includes(k))?'  ·  '+JSON.stringify(Object.fromEntries(Object.entries(row).filter(([k])=>!['timestamp','testId','label','origin','path','visibility','secureContext','type'].includes(k)))).slice(0,320):'');
+      div.append(when,name,detail);host.append(div);
+    }
+  }
+  function setStatus(id, message, cls='') { const el=$(id);el.textContent=message;el.className='status'+(cls?' '+cls:''); }
+  function targetUrl() {
+    try {
+      const u=new URL($('targetUrl').value.trim());
+      const localAllowed=(u.hostname==='localhost'||u.hostname==='127.0.0.1');
+      if (u.protocol!=='https:' && !(u.protocol==='http:'&&localAllowed)) throw new Error('Target B harus HTTPS (atau localhost untuk pengembangan).');
+      if (u.origin===location.origin) throw new Error('Target B harus memiliki origin berbeda dari halaman saat ini.');
+      return u;
+    } catch(e) { throw new Error(e.message || 'Masukkan URL target B yang valid.'); }
+  }
+  function validateTarget(show=true) {
+    try { const u=targetUrl(); $('targetStatus').textContent='Valid: '+u.origin+' berbeda dari origin saat ini '+location.origin+'.'; $('targetStatus').className='status good'; if(show) logEvent('target_b_validated',{targetOrigin:u.origin}); return u; }
+    catch(e) { $('targetStatus').textContent=e.message; $('targetStatus').className='status bad'; if(show) logEvent('target_b_invalid',{reason:e.message}); return null; }
+  }
+  function stopStream(key, statusId) {
+    const stream=streams[key];
+    if (stream) { stream.getTracks().forEach(t=>t.stop()); streams[key]=null; }
+    if (statusId) setStatus(statusId,'Stream dihentikan.');
+    if (key==='camera' || key==='both') { $('cameraPreview').srcObject=null; $('cameraPreview').style.display='none'; }
+    if (key==='camera') $('stopCameraBtn').disabled=true;
+    if (key==='microphone') $('stopMicBtn').disabled=true;
+    if (key==='both') $('stopBothBtn').disabled=true;
+    logEvent('media_stream_stopped',{kind:key});
+  }
+  function stopAllStreams() {
+    for (const key of Object.keys(streams)) {
+      if (streams[key]) { streams[key].getTracks().forEach(t=>t.stop()); streams[key]=null; }
+    }
+  }
+  async function requestMedia(kind, constraints, statusId, race=false) {
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus(statusId,'getUserMedia tidak tersedia. Gunakan HTTPS atau localhost dan pastikan WebView mendukung MediaDevices.','bad');
+      logEvent('media_api_unavailable',{kind});
+      return;
+    }
+    logEvent('media_request_started',{kind, race});
+    setStatus(statusId,'Menunggu keputusan permission…');
+    try {
+      if (streams[kind]) { streams[kind].getTracks().forEach(t=>t.stop()); streams[kind]=null; }
+      const stream=await navigator.mediaDevices.getUserMedia(constraints);
+      if (race) { stream.getTracks().forEach(t=>t.stop()); logEvent('media_request_granted_before_race_navigation',{kind}); return; }
+      if (kind==='camera' || kind==='both') {
+        streams[kind]=stream;
+        $('cameraPreview').srcObject=stream;
+        $('cameraPreview').style.display='block';
+      } else streams[kind]=stream;
+      if (kind==='camera') $('stopCameraBtn').disabled=false;
+      if (kind==='microphone') $('stopMicBtn').disabled=false;
+      if (kind==='both') $('stopBothBtn').disabled=false;
+      setStatus(statusId,'Permission diberikan. Stream aktif di perangkat ini; tidak ada data yang diunggah.','good');
+      logEvent('media_request_granted',{kind,tracks:stream.getTracks().map(t=>t.kind)});
+    } catch(err) {
+      const name=err && err.name ? err.name : 'UnknownError';
+      setStatus(statusId,'Request gagal: '+name+(err && err.message ? ' — '+err.message : ''),'bad');
+      logEvent('media_request_failed',{kind,errorName:name});
+    }
+  }
+  function requestGeo(race=false) {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setStatus('geoStatus','Geolocation tidak tersedia. Gunakan HTTPS atau localhost.','bad');
+      logEvent('geolocation_api_unavailable'); return;
+    }
+    logEvent('geolocation_request_started',{race});
+    setStatus('geoStatus','Menunggu keputusan permission dan hasil lokasi…');
+    navigator.geolocation.getCurrentPosition(
+      pos=>{
+        setStatus('geoStatus','Permission berhasil. Koordinat sengaja disembunyikan; akurasi yang dilaporkan: ±'+Math.round(pos.coords.accuracy)+' m.','good');
+        logEvent('geolocation_request_succeeded',{accuracyMeters:Math.round(pos.coords.accuracy)});
+      },
+      err=>{
+        const names={1:'PERMISSION_DENIED',2:'POSITION_UNAVAILABLE',3:'TIMEOUT'};
+        setStatus('geoStatus','Request gagal: '+(names[err.code]||'UNKNOWN')+'.','bad');
+        logEvent('geolocation_request_failed',{code:err.code,errorName:names[err.code]||'UNKNOWN'});
+      },
+      {enableHighAccuracy:false,timeout:15000,maximumAge:0}
+    );
+  }
+  function raceRequest(kind) {
+    const target=validateTarget(false);
+    if (!target) { setStatus('targetStatus','Atur target B yang valid sebelum menjalankan race.','bad'); logEvent('race_aborted_no_valid_target',{kind}); return; }
+    const delay=Math.min(10000,Math.max(100,Number($('raceDelay').value)||800));
+    logEvent('race_started',{kind, targetOrigin:target.origin, navigationDelayMs:delay});
+    if (kind==='geolocation') requestGeo(true);
+    else if (kind==='camera') requestMedia('camera',{video:true,audio:false},'cameraStatus',true);
+    else if (kind==='microphone') requestMedia('microphone',{video:false,audio:true},'micStatus',true);
+    setTimeout(()=>{
+      logEvent('race_navigating_to_target_b',{kind,targetOrigin:target.origin});
+      location.assign(target.href);
+    },delay);
+  }
+
+  $('pushStateBtn').addEventListener('click',()=>{
+    const before=location.origin;
+    const next=new URL(location.href); next.pathname='/trusted'; next.searchParams.set('dhyra_poc','pushstate');
+    try { history.pushState({dhyraPoc:true},'',next.pathname+next.search); }
+    catch(e) { setStatus('targetStatus','pushState gagal: '+e.message,'bad'); logEvent('pushstate_failed',{errorName:e.name}); return; }
+    const after=location.origin;
+    logEvent('pushstate_completed',{beforeOrigin:before,afterOrigin:after,originChanged:before!==after,path:location.pathname});
+    $('currentOrigin').textContent=location.origin;
+    setStatus('targetStatus','pushState selesai. Origin tetap '+after+' (origin berubah: '+(before!==after)+').','good');
+  });
+  $('copyOriginBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.origin);setStatus('targetStatus','Origin disalin: '+location.origin,'good');logEvent('origin_copied');}catch(_){setStatus('targetStatus','Clipboard tidak tersedia; salin manual: '+location.origin);}});
+  $('validateTargetBtn').addEventListener('click',()=>validateTarget(true));
+  $('geoBtn').addEventListener('click',()=>requestGeo(false));
+  $('geoRaceBtn').addEventListener('click',()=>raceRequest('geolocation'));
+  $('cameraBtn').addEventListener('click',()=>requestMedia('camera',{video:true,audio:false},'cameraStatus'));
+  $('cameraRaceBtn').addEventListener('click',()=>raceRequest('camera'));
+  $('micBtn').addEventListener('click',()=>requestMedia('microphone',{video:false,audio:true},'micStatus'));
+  $('micRaceBtn').addEventListener('click',()=>raceRequest('microphone'));
+  $('bothBtn').addEventListener('click',()=>requestMedia('both',{video:true,audio:true},'bothStatus'));
+  $('stopCameraBtn').addEventListener('click',()=>stopStream('camera','cameraStatus'));
+  $('stopMicBtn').addEventListener('click',()=>stopStream('microphone','micStatus'));
+  $('stopBothBtn').addEventListener('click',()=>stopStream('both','bothStatus'));
+  $('popupBtn').addEventListener('click',()=>{
+    const target=validateTarget(false);
+    if (!target) { setStatus('popupStatus','Masukkan Target B HTTPS dengan origin berbeda.','bad'); logEvent('popup_request_aborted_no_target'); return; }
+    target.searchParams.set('dhyra_poc_role','popup-target');
+    target.searchParams.set('dhyra_poc_opener',location.origin);
+    target.searchParams.set('dhyra_poc_id',testId);
+    logEvent('popup_open_requested',{initiatorOrigin:location.origin,targetOrigin:target.origin});
+    const child=window.open(target.href,'_blank');
+    if (child) setStatus('popupStatus','window.open dipanggil dari '+location.origin+' menuju '+target.origin+'. Periksa apakah tab baru terbuka.');
+    else setStatus('popupStatus','window.open mengembalikan null / diblokir. Periksa dialog popup DHYRA dan catat origin yang ditampilkan.');
+  });
+  $('telBtn').addEventListener('click',()=>{
+    logEvent('external_intent_requested',{scheme:'tel',initiatorOrigin:location.origin});
+    location.href='tel:+12025550100';
+  });
+  $('mailBtn').addEventListener('click',()=>{
+    logEvent('external_intent_requested',{scheme:'mailto',initiatorOrigin:location.origin});
+    location.href='mailto:dhyra-origin-test@example.invalid?subject=DHYRA%20origin%20test&body=Test%20only.%20Do%20not%20send.';
+  });
+  $('recordObservationBtn').addEventListener('click',()=>{
+    const kind=$('observedTest').value;
+    const shown=$('observedOrigin').value.trim();
+    const note=$('observationNotes').value.trim();
+    logEvent('native_dialog_observation',{test:kind,observedOriginLabel:shown||'(not recorded)',notes:note||'(none)',documentOriginAtObservation:location.origin});
+    setStatus('targetStatus','Observasi dicatat di event log.');
+    $('observedOrigin').value=''; $('observationNotes').value='';
+  });
+  $('exportBtn').addEventListener('click',()=>{
+    const blob=new Blob([JSON.stringify({testId,exportedAt:new Date().toISOString(),currentOrigin:location.origin,events},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='dhyra-origin-test-'+Date.now()+'.json';a.click();URL.revokeObjectURL(url);
+  });
+  $('copyLogBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(events,null,2));setStatus('targetStatus','Event log disalin.','good');}catch(_){setStatus('targetStatus','Clipboard tidak tersedia. Gunakan Export JSON.');}});
+  $('clearLogBtn').addEventListener('click',()=>{events.length=0;renderLog();logEvent('log_cleared');});
+  window.addEventListener('pagehide',()=>{logEvent('pagehide');stopAllStreams();});
+  window.addEventListener('pageshow',()=>logEvent('pageshow'));
+  document.addEventListener('visibilitychange',()=>logEvent('visibility_changed',{state:document.visibilityState}));
+  window.addEventListener('popstate',()=>{ $('currentOrigin').textContent=location.origin;logEvent('popstate'); });
+})();
+</script>
 </body>
 </html>
